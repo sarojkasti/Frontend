@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Modal,
   Form,
@@ -10,6 +10,7 @@ import {
   Tag,
   Divider,
   Alert,
+  Segmented,
 } from "antd";
 import {
   CalendarOutlined,
@@ -36,6 +37,7 @@ const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
   onSuccess,
 }) => {
   const [form] = Form.useForm();
+  const [selectionMode, setSelectionMode] = useState<'single' | 'range'>('single');
   const updateLeaveMutation = useUpdateLeave();
   const { data: leaveTypes, isLoading: isLoadingLeaveTypes, error: leaveTypesError } = useActiveLeaveTypes();
 
@@ -45,8 +47,13 @@ const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
   // Populate form when leave data changes
   useEffect(() => {
     if (leave && open) {
+      const isSingle = !leave.endDate || leave.startDate === leave.endDate;
+      const initialMode = isSingle ? 'single' : 'range';
+      setSelectionMode(initialMode);
+
       form.setFieldsValue({
         type: leave.leaveType?.name || leave.type,
+        singleDate: leave.startDate ? dayjs(leave.startDate) : undefined,
         dateRange: leave.startDate && leave.endDate ? [
           dayjs(leave.startDate),
           dayjs(leave.endDate)
@@ -60,17 +67,30 @@ const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
     if (!leave) return;
 
     try {
-      const [startDate, endDate] = values.dateRange || [];
-      
-      if (!startDate || !endDate) {
-        message.error("Please select both start and end dates");
-        return;
+      let startDateStr = '';
+      let endDateStr = '';
+
+      if (selectionMode === 'single') {
+        if (!values.singleDate) {
+          message.error("Please select a date");
+          return;
+        }
+        startDateStr = values.singleDate.format("YYYY-MM-DD");
+        endDateStr = startDateStr;
+      } else {
+        const [startDate, endDate] = values.dateRange || [];
+        if (!startDate || !endDate) {
+          message.error("Please select both start and end dates");
+          return;
+        }
+        startDateStr = startDate.format("YYYY-MM-DD");
+        endDateStr = endDate.format("YYYY-MM-DD");
       }
 
       const payload = {
         type: values.type,
-        startDate: startDate.format("YYYY-MM-DD"),
-        endDate: endDate.format("YYYY-MM-DD"),
+        startDate: startDateStr,
+        endDate: endDateStr,
         reason: values.reason || "",
       };
 
@@ -180,37 +200,124 @@ const EditLeaveModal: React.FC<EditLeaveModalProps> = ({
           </Select>
         </Form.Item>
 
-        <Form.Item
-          name="dateRange"
-          label="Date Range"
-          rules={[
-            { required: true, message: "Please select date range" },
-            {
-              validator: (_, value) => {
-                if (!value || !value[0] || !value[1]) {
-                  return Promise.reject(new Error("Please select both start and end dates"));
+        {/* Date Selection Header with Segmented Pill */}
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-sm font-medium text-slate-700">
+            Leave Date(s) <span className="text-red-500">*</span>
+          </label>
+          <Segmented
+            value={selectionMode}
+            onChange={(val) => {
+              const newMode = val as 'single' | 'range';
+              setSelectionMode(newMode);
+              if (newMode === 'range') {
+                const s = form.getFieldValue('singleDate');
+                if (s) {
+                  form.setFieldsValue({ dateRange: [s, s] });
                 }
-                if (value[0].isBefore(new Date(), 'day')) {
-                  return Promise.reject(new Error("Start date cannot be in the past"));
+              } else {
+                const r = form.getFieldValue('dateRange');
+                if (r && r[0]) {
+                  form.setFieldsValue({ singleDate: r[0] });
                 }
-                if (value[1].isBefore(value[0])) {
-                  return Promise.reject(new Error("End date must be after start date"));
-                }
-                return Promise.resolve();
               }
-            }
-          ]}
-        >
-          <RangePicker
-            size="large"
-            className="w-full"
-            format="YYYY-MM-DD"
-            placeholder={["Start Date", "End Date"]}
-            disabledDate={(current) => {
-              // Disable past dates
-              return current && current.isBefore(new Date(), 'day');
             }}
+            options={[
+              { label: 'Single Date', value: 'single' },
+              { label: 'Date Range', value: 'range' },
+            ]}
+            size="small"
+            className="bg-slate-100 p-0.5 rounded-lg text-xs"
           />
+        </div>
+
+        {selectionMode === 'single' ? (
+          <Form.Item
+            name="singleDate"
+            rules={[
+              { required: true, message: "Please select leave date" },
+              {
+                validator: (_, value) => {
+                  if (!value) {
+                    return Promise.reject(new Error("Please select date"));
+                  }
+                  if (value.isBefore(dayjs(), 'day')) {
+                    return Promise.reject(new Error("Date cannot be in the past"));
+                  }
+                  return Promise.resolve();
+                }
+              }
+            ]}
+          >
+            <DatePicker
+              size="large"
+              className="w-full"
+              format="YYYY-MM-DD"
+              placeholder="Select date"
+              disabledDate={(current) => {
+                return current && current.isBefore(dayjs(), 'day');
+              }}
+            />
+          </Form.Item>
+        ) : (
+          <Form.Item
+            name="dateRange"
+            rules={[
+              { required: true, message: "Please select date range" },
+              {
+                validator: (_, value) => {
+                  if (!value || !value[0] || !value[1]) {
+                    return Promise.reject(new Error("Please select both start and end dates"));
+                  }
+                  if (value[0].isBefore(dayjs(), 'day')) {
+                    return Promise.reject(new Error("Start date cannot be in the past"));
+                  }
+                  if (value[1].isBefore(value[0])) {
+                    return Promise.reject(new Error("End date must be after start date"));
+                  }
+                  return Promise.resolve();
+                }
+              }
+            ]}
+          >
+            <RangePicker
+              size="large"
+              className="w-full"
+              format="YYYY-MM-DD"
+              placeholder={["Start Date", "End Date"]}
+              disabledDate={(current) => {
+                return current && current.isBefore(dayjs(), 'day');
+              }}
+            />
+          </Form.Item>
+        )}
+
+        {/* Selected Date Summary */}
+        <Form.Item dependencies={['singleDate', 'dateRange']} noStyle>
+          {({ getFieldValue }) => {
+            if (selectionMode === 'single') {
+              const single = getFieldValue('singleDate');
+              if (!single) return null;
+              return (
+                <div className="mb-4 flex items-center gap-2">
+                  <Tag color="blue" className="px-2 py-0.5 text-xs">
+                    1 day selected ({dayjs(single).format('MMM DD, YYYY')})
+                  </Tag>
+                </div>
+              );
+            } else {
+              const range = getFieldValue('dateRange');
+              if (!range || !range[0] || !range[1]) return null;
+              const diff = dayjs(range[1]).diff(dayjs(range[0]), 'day') + 1;
+              return (
+                <div className="mb-4 flex items-center gap-2">
+                  <Tag color="blue" className="px-2 py-0.5 text-xs">
+                    {diff} days selected ({dayjs(range[0]).format('MMM DD')} – {dayjs(range[1]).format('MMM DD, YYYY')})
+                  </Tag>
+                </div>
+              );
+            }
+          }}
         </Form.Item>
 
         <Form.Item

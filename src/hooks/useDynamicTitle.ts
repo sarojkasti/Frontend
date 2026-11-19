@@ -17,6 +17,8 @@ const routeTitleMap: Record<string, string> = {
   '/permission': 'Permissions',
   '/role': 'Roles',
   '/leave-management': 'Leave Management',
+  '/leave-management/my-requests': 'My Leave Requests',
+  '/leave-management/approvals': 'Incoming Request Approvals',
   '/todotask': 'Todo Tasks',
   '/notice-board': 'Notice Board',
   '/client-reports': 'Client Reports',

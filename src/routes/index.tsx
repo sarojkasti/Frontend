@@ -47,6 +47,8 @@ import WorkHourDetails from "@/pages/User/WorkHourDetails";
 import PersonalDocumentsDetails from "@/pages/User/PersonalDocumentsDetails";
 import UserHistoryDetails from "@/pages/User/UserHistoryDetails";
 import LeaveManagement from "@/pages/Leave/LeaveManagement";
+import MyLeaveRequestsPage from "@/pages/Leave/MyLeaveRequestsPage";
+import LeaveApprovalsPage from "@/pages/Leave/LeaveApprovalsPage";
 import TimeOff from "@/pages/Leave/TimeOff";
 import Worklog from "@/pages/Worklog";
 import AllWorklogs from "@/pages/Worklog/AllWorklogs";
@@ -653,6 +655,26 @@ const Router = [
       method="get"
       resource="leave"
       component={<LeaveManagement />}
+    />
+  ),
+},
+{
+  path: "/leave-management/my-requests",
+  element: (
+    <ProtectedRoute
+      method="get"
+      resource="leave"
+      component={<MyLeaveRequestsPage />}
+    />
+  ),
+},
+{
+  path: "/leave-management/approvals",
+  element: (
+    <ProtectedRoute
+      method="get"
+      resource="leave"
+      component={<LeaveApprovalsPage />}
     />
   ),
 },
