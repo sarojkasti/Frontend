@@ -82,11 +82,21 @@ export const LeaveManagementDashboard: React.FC = () => {
 
   const { data: pendingApprovals = [], isLoading: approvalsLoading } = usePendingApprovals();
 
+  // Count of the current user's own pending leave requests
+  const myPendingLeavesCount = Array.isArray(userLeaves)
+    ? userLeaves.filter((l: any) =>
+      ['pending', 'approved_by_manager', 'clarification_requested'].includes(l.status)
+    ).length
+    : 0;
+
+  // Count of leave requests submitted by others waiting for current user's approval
   const pendingApprovalsCount = Array.isArray(pendingApprovals)
     ? pendingApprovals.filter((l: any) =>
       ['pending', 'approved_by_manager', 'clarification_requested'].includes(l.status)
     ).length
     : 0;
+
+  const totalPendingCount = myPendingLeavesCount + pendingApprovalsCount;
 
   // Build a date-indexed lookup for leaves: "YYYY-MM-DD" -> LeaveType[]
   const leavesByDate = useMemo(() => {
@@ -208,36 +218,13 @@ export const LeaveManagementDashboard: React.FC = () => {
       list = balances;
     } else if (Array.isArray(balances) && balances.length > 0) {
       const existingNames = new Set(balances.map((b: any) => (b.leaveType?.name || b.name || '').toLowerCase()));
-      const defaults = [
-        { name: 'Annual Leave', remaining: 20, used: 0 },
-        { name: 'Emergency Leave', remaining: 5, used: 0 },
-        { name: 'Sick Leave', remaining: 12, used: 0 },
-        { name: 'Casual Leave', remaining: 10, used: 0 },
-        { name: 'Unpaid Leave', remaining: 15, used: 0 },
-        { name: 'Compensatory Off', remaining: 3, used: 0 },
-      ];
+
       const merged = [...balances];
-      for (const d of defaults) {
-        if (merged.length >= 6) break;
-        if (!existingNames.has(d.name.toLowerCase())) {
-          merged.push({
-            leaveType: { name: d.name },
-            remainingDays: d.remaining,
-            usedDays: d.used,
-            maxDays: d.remaining,
-          });
-        }
-      }
+
       list = merged;
     } else {
       // Default exactly 6 clean items
       list = [
-        { leaveType: { name: 'Annual Leave' }, remainingDays: 20, usedDays: 0 },
-        { leaveType: { name: 'Emergency Leave' }, remainingDays: 5, usedDays: 0 },
-        { leaveType: { name: 'Sick Leave' }, remainingDays: 12, usedDays: 0 },
-        { leaveType: { name: 'Casual Leave' }, remainingDays: 10, usedDays: 0 },
-        { leaveType: { name: 'Unpaid Leave' }, remainingDays: 15, usedDays: 0 },
-        { leaveType: { name: 'Compensatory Off' }, remainingDays: 3, usedDays: 0 },
       ];
     }
     return list.slice(0, 6);
@@ -298,8 +285,11 @@ export const LeaveManagementDashboard: React.FC = () => {
                 </div>
 
                 {/* 2. In small letter holiday/leave name */}
-                <div className="text-xs sm:text-sm text-slate-500 font-medium tracking-wide truncate w-full lowercase" title={name}>
-                  {name}
+                <div
+                  className="text-xs sm:text-sm text-slate-500 font-medium tracking-wide truncate w-full capitalize"
+                  title={name}
+                >
+                  {name.toLowerCase()}
                 </div>
 
                 {/* 3. Subtext */}
@@ -357,8 +347,8 @@ export const LeaveManagementDashboard: React.FC = () => {
                     key={mode}
                     onClick={() => setViewMode(mode)}
                     className={`px-3.5 py-1 text-xs font-semibold rounded-full capitalize transition-all ${isActive
-                        ? 'bg-[#0c66e4] text-white shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#0c66e4] text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
                       }`}
                   >
                     {mode}
@@ -648,28 +638,7 @@ export const LeaveManagementDashboard: React.FC = () => {
 
         {/* Right Section: My Leave Requests & Request Leave at Top, Pending Requests at Bottom */}
         <div className="lg:col-span-4 flex flex-col gap-4">
-          {/* Card 1: My Leave Requests (Top) */}
-          <div
-            onClick={() => navigate('/leave-management/my-requests')}
-            className="bg-[#ecfdf5] hover:bg-[#d1fae5] border border-[#a7f3d0] rounded-2xl p-4 transition-all cursor-pointer flex items-center justify-between shadow-sm group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#10b981] text-white flex items-center justify-center text-lg shadow-sm">
-                <CalendarOutlined />
-              </div>
-              <div>
-                <div className="font-bold text-slate-900 text-sm group-hover:text-emerald-950">
-                  My Leave Requests
-                </div>
-                <div className="text-xs text-slate-500 font-medium">
-                  View your past and upcoming requests
-                </div>
-              </div>
-            </div>
-            <RightOutlined className="text-emerald-600 text-sm group-hover:translate-x-1 transition-transform" />
-          </div>
-
-          {/* Card 2: Request Leave (Top) */}
+          {/* Card 1: Request Leave (Top) */}
           <div
             onClick={() => {
               setIsRequestModalOpen(true);
@@ -696,72 +665,44 @@ export const LeaveManagementDashboard: React.FC = () => {
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-base text-slate-900 m-0">Pending Requests</h3>
-              {pendingApprovalsCount > 0 && (
+              {totalPendingCount > 0 && (
                 <span className="text-xs text-blue-600 font-semibold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                  {pendingApprovalsCount} Requests
+                  {totalPendingCount} Requests
                 </span>
               )}
             </div>
 
             <div className="flex flex-col divide-y divide-slate-100">
-              {/* Item 1: Leave */}
+              {/* Item 1: My Leave Requests */}
               <div
-                onClick={() => navigate('/leave-management/approvals')}
+                onClick={() => navigate('/leave-management/my-requests')}
                 className="py-3 flex items-center justify-between group hover:bg-slate-50 px-2 rounded-xl cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-3">
                   <HomeOutlined className="text-slate-600 text-lg group-hover:text-teal-600 transition-colors" />
                   <span className="font-medium text-slate-800 text-sm group-hover:text-slate-900">
-                    Leave
+                    My Leave Request
                   </span>
                 </div>
                 <div className="bg-[#e6f4f2] text-[#0d766e] px-2.5 py-0.5 rounded-full text-xs font-semibold">
-                  {pendingApprovalsCount || 14}
+                  {myPendingLeavesCount || 0}
                 </div>
               </div>
-
-              {/* Item 2: Time */}
+              {/* Item 2: Pending Approval */}
               <div
-                onClick={() => navigate('/attendance')}
-                className="py-3 flex items-center justify-between group hover:bg-slate-50 px-2 rounded-xl cursor-pointer transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <ClockCircleOutlined className="text-slate-600 text-lg group-hover:text-teal-600 transition-colors" />
-                  <span className="font-medium text-slate-800 text-sm group-hover:text-slate-900">
-                    Time
-                  </span>
-                </div>
-                <div className="bg-[#e6f4f2] text-[#0d766e] px-2.5 py-0.5 rounded-full text-xs font-semibold">
-                  17
-                </div>
-              </div>
-
-              {/* Item 3: Overtime */}
-              <div
-                onClick={() => navigate('/worklogs-all')}
+                onClick={() => navigate('/leave-management/approvals')}
                 className="py-3 flex items-center justify-between group hover:bg-slate-50 px-2 rounded-xl cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-3">
                   <FieldTimeOutlined className="text-slate-600 text-lg group-hover:text-teal-600 transition-colors" />
                   <span className="font-medium text-slate-800 text-sm group-hover:text-slate-900">
-                    Overtime
+                    Pending Approval
                   </span>
                 </div>
                 <div className="bg-[#e6f4f2] text-[#0d766e] px-2.5 py-0.5 rounded-full text-xs font-semibold">
-                  4
+                  {pendingApprovalsCount || 0}
                 </div>
               </div>
-            </div>
-
-            {/* Quick approval link */}
-            <div className="mt-3 pt-3 border-t border-slate-100 flex justify-end">
-              <Button
-                type="link"
-                onClick={() => navigate('/leave-management/approvals')}
-                className="text-blue-600 hover:text-blue-700 p-0 text-xs font-semibold flex items-center gap-1"
-              >
-                View All Requests &rarr;
-              </Button>
             </div>
           </div>
         </div>
