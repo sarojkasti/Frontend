@@ -84,8 +84,8 @@ export const LeaveManagementDashboard: React.FC = () => {
 
   const pendingApprovalsCount = Array.isArray(pendingApprovals)
     ? pendingApprovals.filter((l: any) =>
-        ['pending', 'approved_by_manager', 'clarification_requested'].includes(l.status)
-      ).length
+      ['pending', 'approved_by_manager', 'clarification_requested'].includes(l.status)
+    ).length
     : 0;
 
   // Build a date-indexed lookup for leaves: "YYYY-MM-DD" -> LeaveType[]
@@ -356,11 +356,10 @@ export const LeaveManagementDashboard: React.FC = () => {
                   <button
                     key={mode}
                     onClick={() => setViewMode(mode)}
-                    className={`px-3.5 py-1 text-xs font-semibold rounded-full capitalize transition-all ${
-                      isActive
+                    className={`px-3.5 py-1 text-xs font-semibold rounded-full capitalize transition-all ${isActive
                         ? 'bg-[#0c66e4] text-white shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                      }`}
                   >
                     {mode}
                   </button>
@@ -383,101 +382,101 @@ export const LeaveManagementDashboard: React.FC = () => {
                 {/* YEAR VIEW: 12 Months Grid (Exactly 3 in a row) */}
                 {viewMode === 'year' && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-4 py-4">
-                  {yearMonths.map((m) => {
-                    const days = Array.from({ length: m.daysInMonth }, (_, i) => i + 1);
-                    const pad = Array.from({ length: m.startDayOfWeek }, (_, i) => i);
+                    {yearMonths.map((m) => {
+                      const days = Array.from({ length: m.daysInMonth }, (_, i) => i + 1);
+                      const pad = Array.from({ length: m.startDayOfWeek }, (_, i) => i);
 
-                    return (
-                      <div
-                        key={m.monthIndex}
-                        className="border border-slate-100 rounded-xl p-3 bg-white hover:border-slate-300 transition-all shadow-[0_1px_3px_rgba(0,0,0,0.02)]"
-                      >
-                        <div className="text-center font-bold text-xs text-slate-800 mb-2">
-                          {m.name} {m.year}
-                        </div>
+                      return (
+                        <div
+                          key={m.monthIndex}
+                          className="border border-slate-100 rounded-xl p-3 bg-white hover:border-slate-300 transition-all shadow-[0_1px_3px_rgba(0,0,0,0.02)]"
+                        >
+                          <div className="text-center font-bold text-xs text-slate-800 mb-2">
+                            {m.name} {m.year}
+                          </div>
 
-                        {/* Weekday headers */}
-                        <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-slate-400 mb-1.5">
-                          <span>Su</span>
-                          <span>Mo</span>
-                          <span>Tu</span>
-                          <span>We</span>
-                          <span>Th</span>
-                          <span>Fr</span>
-                          <span>Sa</span>
-                        </div>
+                          {/* Weekday headers */}
+                          <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-slate-400 mb-1.5">
+                            <span>Su</span>
+                            <span>Mo</span>
+                            <span>Tu</span>
+                            <span>We</span>
+                            <span>Th</span>
+                            <span>Fr</span>
+                            <span>Sa</span>
+                          </div>
 
-                        {/* Month days grid */}
-                        <div className="grid grid-cols-7 text-center gap-y-1 text-[11px]">
-                          {/* Blank cells for offset */}
-                          {pad.map((p) => (
-                            <span key={`pad-${p}`} className="h-6 w-6" />
-                          ))}
+                          {/* Month days grid */}
+                          <div className="grid grid-cols-7 text-center gap-y-1 text-[11px]">
+                            {/* Blank cells for offset */}
+                            {pad.map((p) => (
+                              <span key={`pad-${p}`} className="h-6 w-6" />
+                            ))}
 
-                          {/* Day numbers */}
-                          {days.map((dayNum) => {
-                            const dateStr = dayjs(new Date(m.year, m.monthIndex, dayNum)).format(
-                              'YYYY-MM-DD'
-                            );
-                            const dayLeaves = leavesByDate[dateStr];
-                            const status = getDayStatusColor(dayLeaves);
+                            {/* Day numbers */}
+                            {days.map((dayNum) => {
+                              const dateStr = dayjs(new Date(m.year, m.monthIndex, dayNum)).format(
+                                'YYYY-MM-DD'
+                              );
+                              const dayLeaves = leavesByDate[dateStr];
+                              const status = getDayStatusColor(dayLeaves);
 
-                            if (status && dayLeaves && dayLeaves.length > 0) {
-                              const firstLeave = dayLeaves[0];
-                              const leaveTitle = firstLeave.leaveType?.name || firstLeave.type || 'Leave';
+                              if (status && dayLeaves && dayLeaves.length > 0) {
+                                const firstLeave = dayLeaves[0];
+                                const leaveTitle = firstLeave.leaveType?.name || firstLeave.type || 'Leave';
+
+                                return (
+                                  <Tooltip
+                                    key={dayNum}
+                                    title={
+                                      <div className="text-xs p-1">
+                                        <div className="font-bold">{leaveTitle}</div>
+                                        <div className="text-[11px] text-slate-300">
+                                          Date: {dayjs(dateStr).format('MMM D, YYYY')}
+                                        </div>
+                                        <div className="text-[11px] text-slate-300">
+                                          Status: {status.statusText}
+                                        </div>
+                                        {firstLeave.reason && (
+                                          <div className="text-[11px] italic mt-0.5">
+                                            "{firstLeave.reason}"
+                                          </div>
+                                        )}
+                                      </div>
+                                    }
+                                  >
+                                    <button
+                                      onClick={() => {
+                                        setSelectedLeave(firstLeave);
+                                        setIsDetailsModalOpen(true);
+                                      }}
+                                      className="h-6 w-6 mx-auto rounded-full flex items-center justify-center font-bold text-[11px] transition-transform hover:scale-110 shadow-sm cursor-pointer"
+                                      style={{
+                                        backgroundColor: status.bg,
+                                        color: status.text,
+                                      }}
+                                    >
+                                      {dayNum}
+                                    </button>
+                                  </Tooltip>
+                                );
+                              }
 
                               return (
-                                <Tooltip
+                                <span
                                   key={dayNum}
-                                  title={
-                                    <div className="text-xs p-1">
-                                      <div className="font-bold">{leaveTitle}</div>
-                                      <div className="text-[11px] text-slate-300">
-                                        Date: {dayjs(dateStr).format('MMM D, YYYY')}
-                                      </div>
-                                      <div className="text-[11px] text-slate-300">
-                                        Status: {status.statusText}
-                                      </div>
-                                      {firstLeave.reason && (
-                                        <div className="text-[11px] italic mt-0.5">
-                                          "{firstLeave.reason}"
-                                        </div>
-                                      )}
-                                    </div>
-                                  }
+                                  className="h-6 w-6 mx-auto rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-100 font-medium cursor-default"
                                 >
-                                  <button
-                                    onClick={() => {
-                                      setSelectedLeave(firstLeave);
-                                      setIsDetailsModalOpen(true);
-                                    }}
-                                    className="h-6 w-6 mx-auto rounded-full flex items-center justify-center font-bold text-[11px] transition-transform hover:scale-110 shadow-sm cursor-pointer"
-                                    style={{
-                                      backgroundColor: status.bg,
-                                      color: status.text,
-                                    }}
-                                  >
-                                    {dayNum}
-                                  </button>
-                                </Tooltip>
+                                  {dayNum}
+                                </span>
                               );
-                            }
-
-                            return (
-                              <span
-                                key={dayNum}
-                                className="h-6 w-6 mx-auto rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-100 font-medium cursor-default"
-                              >
-                                {dayNum}
-                              </span>
-                            );
-                          })}
+                            })}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* MONTH VIEW: Full Month Interactive View */}
                 {viewMode === 'month' && (
@@ -513,15 +512,13 @@ export const LeaveManagementDashboard: React.FC = () => {
                         return (
                           <div
                             key={d}
-                            className={`min-h-[90px] p-2 border-r border-t border-slate-200 flex flex-col justify-between ${
-                              isToday ? 'bg-blue-50/30' : 'bg-white'
-                            }`}
+                            className={`min-h-[90px] p-2 border-r border-t border-slate-200 flex flex-col justify-between ${isToday ? 'bg-blue-50/30' : 'bg-white'
+                              }`}
                           >
                             <div className="flex justify-between items-center">
                               <span
-                                className={`text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center ${
-                                  isToday ? 'bg-blue-600 text-white' : 'text-slate-700'
-                                }`}
+                                className={`text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center ${isToday ? 'bg-blue-600 text-white' : 'text-slate-700'
+                                  }`}
                               >
                                 {d}
                               </span>
@@ -576,18 +573,16 @@ export const LeaveManagementDashboard: React.FC = () => {
                         return (
                           <div
                             key={i}
-                            className={`border rounded-xl p-3 min-h-[220px] flex flex-col justify-between ${
-                              isToday ? 'border-blue-400 bg-blue-50/20' : 'border-slate-200 bg-white'
-                            }`}
+                            className={`border rounded-xl p-3 min-h-[220px] flex flex-col justify-between ${isToday ? 'border-blue-400 bg-blue-50/20' : 'border-slate-200 bg-white'
+                              }`}
                           >
                             <div>
                               <div className="text-xs font-semibold text-slate-400 uppercase">
                                 {dayObj.format('ddd')}
                               </div>
                               <div
-                                className={`text-base font-bold my-1 ${
-                                  isToday ? 'text-blue-600' : 'text-slate-800'
-                                }`}
+                                className={`text-base font-bold my-1 ${isToday ? 'text-blue-600' : 'text-slate-800'
+                                  }`}
                               >
                                 {dayObj.format('D MMM')}
                               </div>
@@ -677,9 +672,7 @@ export const LeaveManagementDashboard: React.FC = () => {
           {/* Card 2: Request Leave (Top) */}
           <div
             onClick={() => {
-              if (canApply) {
-                setIsRequestModalOpen(true);
-              }
+              setIsRequestModalOpen(true);
             }}
             className="bg-[#eff6ff] hover:bg-[#dbeafe] border border-[#bfdbfe] rounded-2xl p-4 transition-all cursor-pointer flex items-center justify-between shadow-sm group"
           >

@@ -1,3 +1,4 @@
+
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import { useSession } from '../../context/SessionContext';
@@ -16,73 +17,78 @@ export interface Approver {
   };
 }
 
-const fetchManagersAndAdmins = async (): Promise<Approver[]> => {
+const fetchManagersAndAdmins = async (
+  role: string
+): Promise<Approver[]> => {
   try {
-    const usersResponse = await axios.get(`${backendURI}/users`);
-    const users = usersResponse.data.results || usersResponse.data || [];
-    
-    // Filter users with relevant management/admin roles
-    const approvers = users.filter((user: any) => {
-      const roleName = user.role?.name?.toLowerCase();
-      return (
-        roleName === 'projectmanager' || 
-        roleName === 'manager' ||
-        roleName === 'administrator' || 
-        roleName === 'admin' ||
-        roleName === 'superuser'
-      );
-    });
-    return approvers;
+    const usersResponse = await axios.get(
+      `${backendURI}/users/role/${role}`
+    );
+
+    return usersResponse.data.results || usersResponse.data || [];
   } catch (error) {
+    console.error('Failed to fetch approvers:', error);
     return [];
   }
 };
 
 export const useApprovers = () => {
   const { profile } = useSession();
-  const userRole = (profile as any)?.role?.name?.toLowerCase() || '';
+
+  const userRole =
+    (profile as any)?.role?.name?.toLowerCase() || '';
+
   const currentUserId = (profile as any)?.id;
 
+  let adminrole = 'superuser';
+
+  if (['auditjunior', 'auditsenior'].includes(userRole)) {
+    adminrole = 'projectmanager';
+  } else if (userRole === 'projectmanager') {
+    adminrole = 'admin';
+  } else if (userRole === 'admin') {
+    adminrole = 'superuser';
+  } else if (userRole === 'administrator') {
+    adminrole = 'superuser';
+  } else if (userRole === 'superuser') {
+    adminrole = ''
+  }
+
   return useQuery({
-    queryKey: ['all-approvers', userRole, currentUserId],
-    queryFn: fetchManagersAndAdmins,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    queryKey: ['all-approvers', adminrole, userRole, currentUserId],
+
+    queryFn: () => fetchManagersAndAdmins(adminrole),
+
+    enabled: !!userRole,
+
+    staleTime: 5 * 60 * 1000,
+
     select: (data) => {
-      const isManagerOrAdmin = ['projectmanager', 'manager', 'admin', 'administrator', 'superuser'].includes(userRole);
+      let filteredUsers: Approver[] = data;
 
-      let filteredUsers: Approver[] = [];
-
-      if (userRole === 'administrator' || userRole === 'admin') {
-        // Administrators must request to superusers (or other administrators)
+      if (['administrator', 'admin'].includes(userRole)) {
         filteredUsers = data.filter((user) => {
           const r = user.role?.name?.toLowerCase();
-          return r === 'superuser' || r === 'administrator' || r === 'admin';
+          return ['superuser', 'administrator', 'admin'].includes(r);
         });
-      } else if (isManagerOrAdmin) {
-        // Managers/ProjectManagers MUST request leave approval from admin or superuser
+      } else if (
+        ['projectmanager', 'manager'].includes(userRole)
+      ) {
         filteredUsers = data.filter((user) => {
           const r = user.role?.name?.toLowerCase();
-          return r === 'administrator' || r === 'admin' || r === 'superuser';
-        });
-      } else {
-        // Regular employees can request to project manager, manager, or admin
-        filteredUsers = data.filter((user) => {
-          const r = user.role?.name?.toLowerCase();
-          return ['projectmanager', 'manager', 'administrator', 'admin', 'superuser'].includes(r);
+          return ['administrator', 'admin', 'superuser'].includes(r);
         });
       }
 
-      // Exclude current user from being their own approver
       if (currentUserId) {
-        filteredUsers = filteredUsers.filter((u) => u.id !== currentUserId);
+        filteredUsers = filteredUsers.filter(
+          (user) => user.id !== currentUserId
+        );
       }
 
-      // Fallback: If no strict match (e.g., in development without separate superuser), fallback to other users
-      if (filteredUsers.length === 0) {
-        return data.filter((u) => u.id !== currentUserId);
-      }
-
-      return filteredUsers;
+      return filteredUsers.length > 0
+        ? filteredUsers
+        : data.filter((user) => user.id !== currentUserId);
     },
   });
 };

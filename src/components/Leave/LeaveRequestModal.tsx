@@ -476,18 +476,13 @@ const LeaveRequestModal: React.FC<LeaveRequestModalProps> = ({
           label={
             <div className="flex items-center gap-2">
               <span>Select Approver</span>
-              {isManagerOrAdmin && (
-                <span className="text-[11px] font-normal text-amber-600 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                  Must be Admin or Superuser
-                </span>
-              )}
             </div>
           }
           rules={[{ required: true, message: "Please select an approver" }]}
           extra={
             isManagerOrAdmin ? (
               <div className="text-xs text-amber-600 font-medium mt-1">
-                As a manager, your leave request must be approved by an Administrator or Superuser.
+                As a superuser, you cannot request leaves.
               </div>
             ) : undefined
           }
