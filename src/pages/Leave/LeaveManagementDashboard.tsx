@@ -56,6 +56,18 @@ export const LeaveManagementDashboard: React.FC = () => {
   const canApprove = permissionsArr.length > 0 ? checkHasAnyLeaveApprovalPermission(permissionsArr) : false;
   const canAllocateLeave = hasPermission(permissionConfig.ALLOCATE_LEAVE);
 
+  // Role check: Only projectmanager, admin, or superadmin can see pending approvals
+  const userRole = ((profile as any)?.role?.name || '').toLowerCase().trim();
+  const canSeePendingApprovals = [
+    'projectmanager',
+    'manager',
+    'project_manager',
+    'admin',
+    'administrator',
+    'superuser',
+    'superadmin',
+  ].includes(userRole);
+
   // Modals state
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [selectedLeave, setSelectedLeave] = useState<LeaveType | null>(null);
@@ -96,7 +108,7 @@ export const LeaveManagementDashboard: React.FC = () => {
     ).length
     : 0;
 
-  const totalPendingCount = myPendingLeavesCount + pendingApprovalsCount;
+  const totalPendingCount = myPendingLeavesCount + (canSeePendingApprovals ? pendingApprovalsCount : 0);
 
   // Build a date-indexed lookup for leaves: "YYYY-MM-DD" -> LeaveType[]
   const leavesByDate = useMemo(() => {
@@ -688,21 +700,23 @@ export const LeaveManagementDashboard: React.FC = () => {
                   {myPendingLeavesCount || 0}
                 </div>
               </div>
-              {/* Item 2: Pending Approval */}
-              <div
-                onClick={() => navigate('/leave-management/approvals')}
-                className="py-3 flex items-center justify-between group hover:bg-slate-50 px-2 rounded-xl cursor-pointer transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <FieldTimeOutlined className="text-slate-600 text-lg group-hover:text-teal-600 transition-colors" />
-                  <span className="font-medium text-slate-800 text-sm group-hover:text-slate-900">
-                    Pending Approval
-                  </span>
+              {/* Item 2: Pending Approval (only visible for projectmanager, admin, superadmin) */}
+              {canSeePendingApprovals && (
+                <div
+                  onClick={() => navigate('/leave-management/approvals')}
+                  className="py-3 flex items-center justify-between group hover:bg-slate-50 px-2 rounded-xl cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <FieldTimeOutlined className="text-slate-600 text-lg group-hover:text-teal-600 transition-colors" />
+                    <span className="font-medium text-slate-800 text-sm group-hover:text-slate-900">
+                      Pending Approval
+                    </span>
+                  </div>
+                  <div className="bg-[#e6f4f2] text-[#0d766e] px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                    {pendingApprovalsCount || 0}
+                  </div>
                 </div>
-                <div className="bg-[#e6f4f2] text-[#0d766e] px-2.5 py-0.5 rounded-full text-xs font-semibold">
-                  {pendingApprovalsCount || 0}
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
