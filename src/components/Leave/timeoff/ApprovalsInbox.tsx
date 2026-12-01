@@ -20,6 +20,7 @@ import { useApproveLeave } from "../../../hooks/leave/useMyLeaves";
 import { useRejectLeave } from "../../../hooks/leave/useLeave";
 import { requestLeaveClarification } from "../../../service/leave.service";
 import { useDateSystem } from "../../../context/DateSystemContext";
+import { useSession } from "../../../context/SessionContext";
 import { formatLeaveRange, inclusiveDays } from "../../../utils/leaveDate";
 import { leaveColor, statusMeta } from "./leaveMeta";
 import type { LeaveType } from "../../../types/leave";
@@ -52,10 +53,13 @@ const Fact: React.FC<{ k: string; children: React.ReactNode }> = ({ k, children 
 
 const ApprovalsInbox: React.FC = () => {
   const { system } = useDateSystem();
+  const { profile } = useSession();
   const queryClient = useQueryClient();
   const { data, isLoading } = usePendingApprovals();
   const approve = useApproveLeave();
   const reject = useRejectLeave();
+  const userRole = ((profile as any)?.role?.name || "").toLowerCase().trim();
+  const isAdminOrSuper = ["admin", "administrator", "superuser", "superadmin"].includes(userRole);
 
   // Clarification Modal State
   const [clarificationTarget, setClarificationTarget] = useState<LeaveType | null>(null);
@@ -151,47 +155,51 @@ const ApprovalsInbox: React.FC = () => {
               </Space>
 
               <Space>
-                <Button
-                  icon={<QuestionCircleOutlined />}
-                  onClick={() => {
-                    setClarificationTarget(r);
-                    setClarificationNotes(r.clarificationNotes || "");
-                  }}
-                >
-                  Clarify
-                </Button>
-                <Popconfirm
-                  title="Refuse this request?"
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() =>
-                    reject.mutate(
-                      { id: r.id, userId: "" },
-                      {
-                        onSuccess: () => message.success("Request refused"),
-                        onError: (e: any) =>
-                          message.error(e?.response?.data?.message || "Could not refuse"),
+                {(isAdminOrSuper || r.status !== "approved_by_manager") && (
+                  <>
+                    <Button
+                      icon={<QuestionCircleOutlined />}
+                      onClick={() => {
+                        setClarificationTarget(r);
+                        setClarificationNotes(r.clarificationNotes || "");
+                      }}
+                    >
+                      Clarify
+                    </Button>
+                    <Popconfirm
+                      title="Refuse this request?"
+                      okButtonProps={{ danger: true }}
+                      onConfirm={() =>
+                        reject.mutate(
+                          { id: r.id, userId: "" },
+                          {
+                            onSuccess: () => message.success("Request refused"),
+                            onError: (e: any) =>
+                              message.error(e?.response?.data?.message || "Could not refuse"),
+                          }
+                        )
                       }
-                    )
-                  }
-                >
-                  <Button danger>Refuse</Button>
-                </Popconfirm>
-                <Button
-                  type="primary"
-                  loading={approve.isPending}
-                  onClick={() =>
-                    approve.mutate(
-                      { id: r.id },
-                      {
-                        onSuccess: () => message.success("Request approved"),
-                        onError: (e: any) =>
-                          message.error(e?.response?.data?.message || "Could not approve"),
+                    >
+                      <Button danger>Refuse</Button>
+                    </Popconfirm>
+                    <Button
+                      type="primary"
+                      loading={approve.isPending}
+                      onClick={() =>
+                        approve.mutate(
+                          { id: r.id },
+                          {
+                            onSuccess: () => message.success("Request approved"),
+                            onError: (e: any) =>
+                              message.error(e?.response?.data?.message || "Could not approve"),
+                          }
+                        )
                       }
-                    )
-                  }
-                >
-                  Approve
-                </Button>
+                    >
+                      Approve
+                    </Button>
+                  </>
+                )}
               </Space>
             </div>
 

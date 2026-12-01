@@ -18,5 +18,5 @@ export {
   useLeaveCalendarViewByRange
 } from './useLeave';
 
-// Export pending approvals hook
-export { usePendingApprovals } from './usePendingApprovals';
+// Export pending approvals hooks
+export { usePendingApprovals, useApprovedByMe, useAllApprovals } from './usePendingApprovals';

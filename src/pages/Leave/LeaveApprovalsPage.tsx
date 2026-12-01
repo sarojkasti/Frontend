@@ -15,8 +15,6 @@ import {
   Modal,
   Avatar,
   Form,
-  Row,
-  Col,
 } from 'antd';
 import {
   ArrowLeftOutlined,
@@ -24,11 +22,13 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   QuestionCircleOutlined,
-  SearchOutlined,
   UserOutlined,
   ClockCircleOutlined,
   DownOutlined,
   UpOutlined,
+  AppstoreOutlined,
+  HourglassOutlined,
+  SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import moment from 'moment';
@@ -38,7 +38,11 @@ import {
   rejectLeave,
   requestLeaveClarification,
 } from '../../service/leave.service';
-import { usePendingApprovals } from '../../hooks/leave/usePendingApprovals';
+import {
+  usePendingApprovals,
+  useApprovedByMe,
+  useAllApprovals,
+} from '../../hooks/leave/usePendingApprovals';
 import LeaveDetailsModal from '../../components/Leave/LeaveDetailsModal';
 import { LeaveType } from '../../types/leave';
 import { getLeaveStatusColor, getLeaveStatusText } from '../../utils/leaveHelpers';
@@ -64,6 +68,12 @@ export const LeaveApprovalsPage: React.FC = () => {
   const { profile } = useSession();
   const { isMobile } = useIsMobile();
   const userId = (profile as any)?.id;
+  const userRole = ((profile as any)?.role?.name || '').toLowerCase().trim();
+  const isAdminOrSuper = ['admin', 'administrator', 'superuser', 'superadmin'].includes(userRole);
+  const isManagerRole = ['manager', 'project_manager', 'projectmanager'].includes(userRole);
+
+  // Active tab: Pending Queue vs Approved by Me vs All
+  const [activeTab, setActiveTab] = useState<'queue' | 'approved_by_me' | 'all'>('queue');
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
@@ -100,8 +110,14 @@ export const LeaveApprovalsPage: React.FC = () => {
     size: 'middle',
   });
 
-  // Query pending approvals
+  // Query pending approvals in queue
   const { data: pendingApprovals = [], isLoading: approvalsLoading } = usePendingApprovals();
+
+  // Query requests approved by the current user
+  const { data: approvedByMe = [], isLoading: approvedByMeLoading } = useApprovedByMe();
+
+  // Query all leave requests across statuses for the "All" tab
+  const { data: allApprovals = [], isLoading: allApprovalsLoading } = useAllApprovals();
 
   // Query admins for manager notification step
   const { data: adminUsers = [], isLoading: adminsLoading } = useQuery({
@@ -127,7 +143,11 @@ export const LeaveApprovalsPage: React.FC = () => {
     onSuccess: () => {
       message.success('Leave approved successfully');
       queryClient.invalidateQueries({ queryKey: ['pending-approvals'] });
+      queryClient.invalidateQueries({ queryKey: ['approved-by-me'] });
+      queryClient.invalidateQueries({ queryKey: ['all-approvals'] });
       queryClient.invalidateQueries({ queryKey: ['user-leaves'] });
+      queryClient.invalidateQueries({ queryKey: ['my-leaves'] });
+      queryClient.invalidateQueries({ queryKey: ['leaves'] });
       queryClient.invalidateQueries({ queryKey: ['leave-balances'] });
     },
     onError: (error: any) => {
@@ -136,27 +156,31 @@ export const LeaveApprovalsPage: React.FC = () => {
   });
 
   const rejectMutation = useMutation({
-    mutationFn: ({ leaveId }: { leaveId: string }) => {
+    mutationFn: ({ leaveId }: { leaveId: string; wasApproved?: boolean }) => {
       return rejectLeave(leaveId, userId);
     },
-    onSuccess: () => {
-      message.success('Leave rejected');
+    onSuccess: (_data, variables) => {
+      message.success(
+        variables?.wasApproved
+          ? 'Approved leave refused and leave balance restored'
+          : 'Leave rejected'
+      );
       queryClient.invalidateQueries({ queryKey: ['pending-approvals'] });
+      queryClient.invalidateQueries({ queryKey: ['approved-by-me'] });
+      queryClient.invalidateQueries({ queryKey: ['all-approvals'] });
       queryClient.invalidateQueries({ queryKey: ['user-leaves'] });
+      queryClient.invalidateQueries({ queryKey: ['my-leaves'] });
+      queryClient.invalidateQueries({ queryKey: ['leaves'] });
       queryClient.invalidateQueries({ queryKey: ['leave-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['leaveBalances'] });
     },
     onError: (error: any) => {
-      message.error(error?.response?.data?.message || 'Failed to reject leave');
+      message.error(error?.response?.data?.message || 'Failed to refuse leave');
     },
   });
 
   const handleApprove = (leaveId: string) => {
-    const isManager =
-      (profile as any)?.role?.name === 'manager' ||
-      (profile as any)?.role?.name === 'project_manager' ||
-      (profile as any)?.role?.name === 'projectmanager';
-
-    if (isManager) {
+    if (isManagerRole) {
       setCurrentLeaveId(leaveId);
       setShowAdminSelection(true);
     } else {
@@ -196,6 +220,7 @@ export const LeaveApprovalsPage: React.FC = () => {
       setClarificationTarget(null);
       setClarificationNotes('');
       queryClient.invalidateQueries({ queryKey: ['pending-approvals'] });
+      queryClient.invalidateQueries({ queryKey: ['all-approvals'] });
     } catch (err: any) {
       message.error(err?.response?.data?.message || 'Failed to send clarification request');
     } finally {
@@ -203,10 +228,45 @@ export const LeaveApprovalsPage: React.FC = () => {
     }
   };
 
-  // Filter approvals
+  const canApproveOrRejectLeave = (record: LeaveType): boolean => {
+    if (activeTab === 'approved_by_me') return false;
+    if (['approved', 'rejected'].includes(record.status)) return false;
+    if (isAdminOrSuper) {
+      return ['pending', 'approved_by_manager', 'clarification_requested'].includes(record.status);
+    }
+    if (isManagerRole) {
+      return ['pending', 'clarification_requested'].includes(record.status);
+    }
+    return false;
+  };
+
+  const canRequestClarificationOnLeave = (record: LeaveType): boolean => {
+    if (activeTab === 'approved_by_me') return false;
+    if (isAdminOrSuper) {
+      return ['pending', 'approved_by_manager'].includes(record.status);
+    }
+    if (isManagerRole) {
+      return record.status === 'pending';
+    }
+    return false;
+  };
+
+  const canRefuseApprovedLeave = (record: LeaveType): boolean => {
+    if (activeTab === 'queue') return false;
+    return isAdminOrSuper && record.status === 'approved';
+  };
+
+  const activeSourceList =
+    activeTab === 'queue'
+      ? pendingApprovals
+      : activeTab === 'approved_by_me'
+      ? approvedByMe
+      : allApprovals;
+
+  // Filter approvals for active tab
   const filteredApprovals = useMemo(() => {
-    if (!Array.isArray(pendingApprovals)) return [];
-    let list = pendingApprovals;
+    if (!Array.isArray(activeSourceList)) return [];
+    let list = activeSourceList;
 
     if (statusFilter !== 'all') {
       list = list.filter((l: any) => l.status === statusFilter);
@@ -233,34 +293,103 @@ export const LeaveApprovalsPage: React.FC = () => {
     }
 
     return list;
-  }, [pendingApprovals, statusFilter, typeFilter, searchQuery]);
+  }, [activeSourceList, statusFilter, typeFilter, searchQuery]);
 
   // Unique leave types
   const uniqueLeaveTypes = useMemo(() => {
-    if (!Array.isArray(pendingApprovals)) return [];
+    if (!Array.isArray(activeSourceList)) return [];
     const set = new Set<string>();
-    pendingApprovals.forEach((l: any) => {
+    activeSourceList.forEach((l: any) => {
       const name = l.leaveType?.name || l.type;
       if (name) set.add(name);
     });
     return Array.from(set);
-  }, [pendingApprovals]);
+  }, [activeSourceList]);
 
-  // Summary counts
+  // Summary counts (only actionable queue items count towards In Queue / Pending)
   const summaryCounts = useMemo(() => {
-    if (!Array.isArray(pendingApprovals))
-      return { total: 0, pending: 0, managerApproved: 0, clarification: 0 };
+    const queueList = Array.isArray(pendingApprovals)
+      ? pendingApprovals.filter((l: any) =>
+          ['pending', 'approved_by_manager', 'clarification_requested'].includes(l.status)
+        )
+      : [];
     return {
-      total: pendingApprovals.length,
-      pending: pendingApprovals.filter((l: any) => l.status === 'pending').length,
-      managerApproved: pendingApprovals.filter(
-        (l: any) => l.status === 'approved_by_manager'
-      ).length,
-      clarification: pendingApprovals.filter(
-        (l: any) => l.status === 'clarification_requested'
-      ).length,
+      total: queueList.length,
+      pending: queueList.filter((l: any) => l.status === 'pending').length,
+      managerApproved: queueList.filter((l: any) => l.status === 'approved_by_manager').length,
+      clarification: queueList.filter((l: any) => l.status === 'clarification_requested').length,
+      approvedByMe: Array.isArray(approvedByMe) ? approvedByMe.length : 0,
+      all: Array.isArray(allApprovals) ? allApprovals.length : 0,
     };
-  }, [pendingApprovals]);
+  }, [pendingApprovals, approvedByMe, allApprovals]);
+
+  const renderAllTabStatus = (record: LeaveType) => {
+    const isApprovedByMe =
+      (record.status === 'approved' &&
+        (record.adminApproverId === userId || record.managerApproverId === userId)) ||
+      (record.status === 'approved_by_manager' && record.managerApproverId === userId);
+
+    return (
+      <div>
+        <Tag
+          color={getLeaveStatusColor(record.status)}
+          className="font-semibold px-2 py-0.5 rounded-full m-0"
+        >
+          {getLeaveStatusText(record.status)}
+        </Tag>
+        {isApprovedByMe && (
+          <div className="text-[11px] text-green-600 font-medium mt-0.5">Approved by Me</div>
+        )}
+        {!isApprovedByMe && record.status === 'approved' && record.adminApprover?.name && (
+          <div className="text-[11px] text-slate-400 mt-0.5">
+            by {record.adminApprover.name}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderApprovedByMeStatus = (record: LeaveType) => {
+    const isFinalApprovedByMe = record.status === 'approved' && record.adminApproverId === userId;
+    const isManagerStageByMe = record.managerApproverId === userId;
+    const approvedAt =
+      (isFinalApprovedByMe ? record.adminApprovalTime : record.managerApprovalTime) ||
+      record.updatedAt;
+
+    if (record.status === 'approved_by_manager' && isManagerStageByMe) {
+      return (
+        <div>
+          <Tag
+            color="cyan"
+            icon={<CheckCircleOutlined />}
+            className="font-semibold px-2 py-0.5 rounded-full"
+          >
+            Approved by Me
+          </Tag>
+          <div className="text-[11px] text-slate-400 mt-0.5">Awaiting Admin Final Approval</div>
+        </div>
+      );
+    }
+
+    return (
+      <div>
+        <Tag
+          color="green"
+          icon={<CheckCircleOutlined />}
+          className="font-semibold px-2 py-0.5 rounded-full"
+        >
+          {isFinalApprovedByMe || !isManagerStageByMe
+            ? 'Approved by Me'
+            : 'Approved by Me (Manager)'}
+        </Tag>
+        {approvedAt && (
+          <div className="text-[11px] text-slate-400 mt-0.5">
+            {moment(approvedAt).format('MMM DD, YYYY')}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   // Approvals columns
   const approvalsColumns: PowerTableColumn<LeaveType>[] = [
@@ -372,13 +501,18 @@ export const LeaveApprovalsPage: React.FC = () => {
     {
       title: 'Status',
       dataIndex: 'status',
-      defaultWidth: 150,
+      defaultWidth: 170,
       key: 'status',
-      render: (status: string) => (
-        <Tag color={getLeaveStatusColor(status)} className="font-semibold px-2 py-0.5 rounded-full">
-          {getLeaveStatusText(status)}
-        </Tag>
-      ),
+      render: (status: string, record: LeaveType) =>
+        activeTab === 'approved_by_me' ? (
+          renderApprovedByMeStatus(record)
+        ) : activeTab === 'all' ? (
+          renderAllTabStatus(record)
+        ) : (
+          <Tag color={getLeaveStatusColor(status)} className="font-semibold px-2 py-0.5 rounded-full">
+            {getLeaveStatusText(status)}
+          </Tag>
+        ),
     },
     {
       title: 'Actions',
@@ -387,67 +521,110 @@ export const LeaveApprovalsPage: React.FC = () => {
       defaultWidth: 160,
       required: true,
       fixed: 'right',
-      render: (record: LeaveType) => (
-        <Space size={4}>
-          <Tooltip title="View Details">
-            <Button
-              type="text"
-              size="small"
-              icon={<EyeOutlined className="text-blue-600" />}
-              onClick={() => {
-                setSelectedLeave(record);
-                setIsDetailsModalOpen(true);
-              }}
-            />
-          </Tooltip>
+      render: (record: LeaveType) => {
+        const allowApproveReject = canApproveOrRejectLeave(record);
+        const allowClarify = canRequestClarificationOnLeave(record);
+        const allowRefuseApproved = canRefuseApprovedLeave(record);
 
-          <Tooltip title="Request Clarification">
-            <Button
-              type="text"
-              size="small"
-              icon={<QuestionCircleOutlined className="text-amber-500" />}
-              onClick={() => {
-                setClarificationTarget(record);
-                setClarificationNotes(record.clarificationNotes || '');
-              }}
-            />
-          </Tooltip>
-
-          <Tooltip title="Approve Request">
-            <Button
-              type="text"
-              size="small"
-              icon={<CheckCircleOutlined className="text-green-600" />}
-              onClick={() => handleApprove(record.id)}
-              loading={approveMutation.isPending && currentLeaveId === record.id}
-            />
-          </Tooltip>
-
-          <Popconfirm
-            title="Reject this leave request?"
-            description="Are you sure you want to reject this request?"
-            onConfirm={() => rejectMutation.mutate({ leaveId: record.id })}
-            okText="Reject"
-            cancelText="Cancel"
-            okButtonProps={{ danger: true }}
-          >
-            <Tooltip title="Reject Request">
+        return (
+          <Space size={4}>
+            <Tooltip title="View Details">
               <Button
                 type="text"
                 size="small"
-                danger
-                icon={<CloseCircleOutlined />}
+                icon={<EyeOutlined className="text-blue-600" />}
+                onClick={() => {
+                  setSelectedLeave(record);
+                  setIsDetailsModalOpen(true);
+                }}
               />
             </Tooltip>
-          </Popconfirm>
-        </Space>
-      ),
+
+            {allowClarify && (
+              <Tooltip title="Request Clarification">
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<QuestionCircleOutlined className="text-amber-500" />}
+                  onClick={() => {
+                    setClarificationTarget(record);
+                    setClarificationNotes(record.clarificationNotes || '');
+                  }}
+                />
+              </Tooltip>
+            )}
+
+            {allowApproveReject && (
+              <>
+                <Tooltip title="Approve Request">
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<CheckCircleOutlined className="text-green-600" />}
+                    onClick={() => handleApprove(record.id)}
+                    loading={
+                      approveMutation.isPending &&
+                      approveMutation.variables?.leaveId === record.id
+                    }
+                  />
+                </Tooltip>
+
+                <Popconfirm
+                  title="Reject this leave request?"
+                  description="Are you sure you want to reject this request?"
+                  onConfirm={() => rejectMutation.mutate({ leaveId: record.id })}
+                  okText="Reject"
+                  cancelText="Cancel"
+                  okButtonProps={{ danger: true }}
+                >
+                  <Tooltip title="Reject Request">
+                    <Button
+                      type="text"
+                      size="small"
+                      danger
+                      icon={<CloseCircleOutlined />}
+                    />
+                  </Tooltip>
+                </Popconfirm>
+              </>
+            )}
+
+            {allowRefuseApproved && (
+              <Popconfirm
+                title="Refuse this approved leave?"
+                description="This will revoke the approval and restore the employee's leave balance."
+                onConfirm={() => rejectMutation.mutate({ leaveId: record.id, wasApproved: true })}
+                okText="Refuse"
+                cancelText="Cancel"
+                okButtonProps={{ danger: true }}
+              >
+                <Tooltip title="Refuse Approved Leave">
+                  <Button
+                    type="text"
+                    size="small"
+                    danger
+                    icon={<CloseCircleOutlined />}
+                    loading={
+                      rejectMutation.isPending &&
+                      rejectMutation.variables?.leaveId === record.id
+                    }
+                  >
+                    Refuse
+                  </Button>
+                </Tooltip>
+              </Popconfirm>
+            )}
+          </Space>
+        );
+      },
     },
   ];
 
   // Mobile card renderer
   const renderApprovalCard = (record: LeaveType) => {
     const isExpanded = expandedCardIds.includes(String(record.id));
+    const allowApproveReject = canApproveOrRejectLeave(record);
+    const allowRefuseApproved = canRefuseApprovedLeave(record);
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-3.5 mb-2.5 shadow-xs">
         <div className="flex items-center justify-between gap-2">
@@ -464,9 +641,15 @@ export const LeaveApprovalsPage: React.FC = () => {
               </div>
             </div>
           </div>
-          <Tag color={getLeaveStatusColor(record.status)} className="m-0 font-medium">
-            {getLeaveStatusText(record.status)}
-          </Tag>
+          {activeTab === 'approved_by_me' ? (
+            renderApprovedByMeStatus(record)
+          ) : activeTab === 'all' ? (
+            renderAllTabStatus(record)
+          ) : (
+            <Tag color={getLeaveStatusColor(record.status)} className="m-0 font-medium">
+              {getLeaveStatusText(record.status)}
+            </Tag>
+          )}
         </div>
 
         {record.reason && (
@@ -498,24 +681,41 @@ export const LeaveApprovalsPage: React.FC = () => {
             >
               Details
             </Button>
-            <Button
-              type="primary"
-              size="small"
-              className="bg-green-600 hover:bg-green-700"
-              icon={<CheckCircleOutlined />}
-              onClick={() => handleApprove(record.id)}
-            >
-              Approve
-            </Button>
-            <Popconfirm
-              title="Reject request?"
-              onConfirm={() => rejectMutation.mutate({ leaveId: record.id })}
-              okButtonProps={{ danger: true }}
-            >
-              <Button type="text" size="small" danger icon={<CloseCircleOutlined />}>
-                Reject
-              </Button>
-            </Popconfirm>
+            {allowApproveReject && (
+              <>
+                <Button
+                  type="primary"
+                  size="small"
+                  className="bg-green-600 hover:bg-green-700"
+                  icon={<CheckCircleOutlined />}
+                  onClick={() => handleApprove(record.id)}
+                >
+                  Approve
+                </Button>
+                <Popconfirm
+                  title="Reject request?"
+                  onConfirm={() => rejectMutation.mutate({ leaveId: record.id })}
+                  okButtonProps={{ danger: true }}
+                >
+                  <Button type="text" size="small" danger icon={<CloseCircleOutlined />}>
+                    Reject
+                  </Button>
+                </Popconfirm>
+              </>
+            )}
+            {allowRefuseApproved && (
+              <Popconfirm
+                title="Refuse this approved leave?"
+                description="Approval will be revoked and leave balance will be restored."
+                onConfirm={() => rejectMutation.mutate({ leaveId: record.id, wasApproved: true })}
+                okText="Refuse"
+                okButtonProps={{ danger: true }}
+              >
+                <Button type="text" size="small" danger icon={<CloseCircleOutlined />}>
+                  Refuse
+                </Button>
+              </Popconfirm>
+            )}
           </Space>
         </div>
 
@@ -558,11 +758,15 @@ export const LeaveApprovalsPage: React.FC = () => {
               <Title level={3} style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>
                 Incoming Request Approvals
               </Title>
-              {summaryCounts.total > 0 && (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
-                  {summaryCounts.total} Pending
-                </span>
-              )}
+              <span
+                className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                  summaryCounts.total > 0
+                    ? 'bg-teal-50 text-teal-700 border-teal-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                {summaryCounts.total} Pending
+              </span>
             </div>
             <Text type="secondary" className="text-xs sm:text-sm text-slate-500">
               Review and take action on employee leave requests requiring your approval
@@ -573,41 +777,140 @@ export const LeaveApprovalsPage: React.FC = () => {
         {!isMobile && columnCustomizer}
       </div>
 
-      {/* KPI Summary Cards */}
-      <Row gutter={[12, 12]} className="mb-5">
-        <Col xs={12} sm={6}>
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <div className="text-xs font-semibold text-slate-500">Total In Queue</div>
-            <div className="text-2xl font-bold text-slate-900 mt-1">
-              {summaryCounts.total}
-            </div>
+      {/* KPI Summary Cards (clickable filters/views) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
+        <div
+          onClick={() => {
+            setActiveTab('queue');
+            setStatusFilter('all');
+          }}
+          className={`bg-gradient-to-br from-white to-slate-50/70 rounded-2xl p-4 cursor-pointer transition-all duration-150 border-2 shadow-2xs hover:-translate-y-0.5 hover:shadow-sm ${
+            activeTab === 'queue' && statusFilter === 'all'
+              ? 'border-slate-600'
+              : 'border-slate-200/90 hover:border-slate-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-600">Total In Queue</span>
+            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-xs">
+              <ClockCircleOutlined />
+            </span>
           </div>
-        </Col>
-        <Col xs={12} sm={6}>
-          <div className="bg-[#fffbeb] border border-[#fde68a] rounded-2xl p-4 shadow-2xs">
-            <div className="text-xs font-semibold text-[#d97706]">Pending Manager</div>
-            <div className="text-2xl font-bold text-[#b45309] mt-1">
-              {summaryCounts.pending}
-            </div>
+          <div className="text-2xl font-bold text-slate-900 mt-2">
+            {summaryCounts.total}
           </div>
-        </Col>
-        <Col xs={12} sm={6}>
-          <div className="bg-[#eff6ff] border border-[#bfdbfe] rounded-2xl p-4 shadow-2xs">
-            <div className="text-xs font-semibold text-[#2563eb]">Approved by Manager</div>
-            <div className="text-2xl font-bold text-[#1d4ed8] mt-1">
-              {summaryCounts.managerApproved}
-            </div>
+        </div>
+
+        <div
+          onClick={() => {
+            setActiveTab('queue');
+            setStatusFilter('pending');
+          }}
+          className={`bg-gradient-to-br from-white to-amber-50/60 rounded-2xl p-4 cursor-pointer transition-all duration-150 border-2 shadow-2xs hover:-translate-y-0.5 hover:shadow-sm ${
+            activeTab === 'queue' && statusFilter === 'pending'
+              ? 'border-amber-500'
+              : 'border-amber-200/80 hover:border-amber-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-amber-700">Pending Manager</span>
+            <span className="w-7 h-7 rounded-lg bg-amber-100/80 text-amber-600 flex items-center justify-center text-xs">
+              <HourglassOutlined />
+            </span>
           </div>
-        </Col>
-        <Col xs={12} sm={6}>
-          <div className="bg-[#fff7ed] border border-[#ffedd5] rounded-2xl p-4 shadow-2xs">
-            <div className="text-xs font-semibold text-[#ea580c]">Clarification Needed</div>
-            <div className="text-2xl font-bold text-[#c2410c] mt-1">
-              {summaryCounts.clarification}
-            </div>
+          <div className="text-2xl font-bold text-amber-900 mt-2">
+            {summaryCounts.pending}
           </div>
-        </Col>
-      </Row>
+        </div>
+
+        <div
+          onClick={() => {
+            setActiveTab('queue');
+            setStatusFilter('approved_by_manager');
+          }}
+          className={`bg-gradient-to-br from-white to-blue-50/60 rounded-2xl p-4 cursor-pointer transition-all duration-150 border-2 shadow-2xs hover:-translate-y-0.5 hover:shadow-sm ${
+            activeTab === 'queue' && statusFilter === 'approved_by_manager'
+              ? 'border-blue-500'
+              : 'border-blue-200/80 hover:border-blue-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-blue-700">Approved by Manager</span>
+            <span className="w-7 h-7 rounded-lg bg-blue-100/80 text-blue-600 flex items-center justify-center text-xs">
+              <SafetyCertificateOutlined />
+            </span>
+          </div>
+          <div className="text-2xl font-bold text-blue-900 mt-2">
+            {summaryCounts.managerApproved}
+          </div>
+        </div>
+
+        <div
+          onClick={() => {
+            setActiveTab('queue');
+            setStatusFilter('clarification_requested');
+          }}
+          className={`bg-gradient-to-br from-white to-violet-50/60 rounded-2xl p-4 cursor-pointer transition-all duration-150 border-2 shadow-2xs hover:-translate-y-0.5 hover:shadow-sm ${
+            activeTab === 'queue' && statusFilter === 'clarification_requested'
+              ? 'border-violet-500'
+              : 'border-violet-200/80 hover:border-violet-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-violet-700">Clarification Needed</span>
+            <span className="w-7 h-7 rounded-lg bg-violet-100/80 text-violet-600 flex items-center justify-center text-xs">
+              <QuestionCircleOutlined />
+            </span>
+          </div>
+          <div className="text-2xl font-bold text-violet-900 mt-2">
+            {summaryCounts.clarification}
+          </div>
+        </div>
+
+        <div
+          onClick={() => {
+            setActiveTab('approved_by_me');
+            setStatusFilter('all');
+          }}
+          className={`bg-gradient-to-br from-white to-emerald-50/60 rounded-2xl p-4 cursor-pointer transition-all duration-150 border-2 shadow-2xs hover:-translate-y-0.5 hover:shadow-sm ${
+            activeTab === 'approved_by_me'
+              ? 'border-emerald-500'
+              : 'border-emerald-200/80 hover:border-emerald-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-emerald-700">Approved by Me</span>
+            <span className="w-7 h-7 rounded-lg bg-emerald-100/80 text-emerald-600 flex items-center justify-center text-xs">
+              <CheckCircleOutlined />
+            </span>
+          </div>
+          <div className="text-2xl font-bold text-emerald-900 mt-2">
+            {summaryCounts.approvedByMe}
+          </div>
+        </div>
+
+        <div
+          onClick={() => {
+            setActiveTab('all');
+            setStatusFilter('all');
+          }}
+          className={`bg-gradient-to-br from-white to-teal-50/60 rounded-2xl p-4 cursor-pointer transition-all duration-150 border-2 shadow-2xs hover:-translate-y-0.5 hover:shadow-sm ${
+            activeTab === 'all'
+              ? 'border-teal-500'
+              : 'border-teal-200/80 hover:border-teal-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-teal-700">All</span>
+            <span className="w-7 h-7 rounded-lg bg-teal-100/80 text-teal-600 flex items-center justify-center text-xs">
+              <AppstoreOutlined />
+            </span>
+          </div>
+          <div className="text-2xl font-bold text-teal-900 mt-2">
+            {summaryCounts.all}
+          </div>
+        </div>
+      </div>
 
       {/* Search & Filter Bar */}
       <div className="bg-white border border-slate-200/80 rounded-2xl p-4 mb-4 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-3">
@@ -623,13 +926,30 @@ export const LeaveApprovalsPage: React.FC = () => {
           <Select
             value={statusFilter}
             onChange={(v) => setStatusFilter(v)}
-            style={{ width: 170 }}
-            options={[
-              { label: 'All Statuses', value: 'all' },
-              { label: 'Pending Manager', value: 'pending' },
-              { label: 'Approved by Manager', value: 'approved_by_manager' },
-              { label: 'Clarification Needed', value: 'clarification_requested' },
-            ]}
+            style={{ width: 185 }}
+            options={
+              activeTab === 'queue'
+                ? [
+                    { label: 'All Statuses', value: 'all' },
+                    { label: 'Pending Manager', value: 'pending' },
+                    { label: 'Approved by Manager', value: 'approved_by_manager' },
+                    { label: 'Clarification Needed', value: 'clarification_requested' },
+                  ]
+                : activeTab === 'approved_by_me'
+                ? [
+                    { label: 'All Statuses', value: 'all' },
+                    { label: 'Fully Approved', value: 'approved' },
+                    { label: 'Approved by Manager', value: 'approved_by_manager' },
+                  ]
+                : [
+                    { label: 'All Statuses', value: 'all' },
+                    { label: 'Pending Manager', value: 'pending' },
+                    { label: 'Approved by Manager', value: 'approved_by_manager' },
+                    { label: 'Clarification Needed', value: 'clarification_requested' },
+                    { label: 'Fully Approved', value: 'approved' },
+                    { label: 'Rejected', value: 'rejected' },
+                  ]
+            }
           />
 
           <Select
@@ -652,15 +972,34 @@ export const LeaveApprovalsPage: React.FC = () => {
         <PowerTable<LeaveType>
           columns={approvalsColumns}
           dataSource={filteredApprovals}
-          loading={approvalsLoading}
+          loading={
+            activeTab === 'queue'
+              ? approvalsLoading
+              : activeTab === 'approved_by_me'
+              ? approvedByMeLoading
+              : allApprovalsLoading
+          }
           rowKey="id"
           enableResize
           enableColumnSearch
           visibleColumnKeys={visibleColumnKeys}
           showToolbar={false}
-          persistenceKey="leave_incoming_approvals"
+          persistenceKey={
+            activeTab === 'queue'
+              ? 'leave_incoming_approvals'
+              : activeTab === 'approved_by_me'
+              ? 'leave_approved_by_me'
+              : 'leave_all_approvals'
+          }
           pagination={{ pageSize: 10, showSizeChanger: true }}
-          locale={{ emptyText: 'No pending leave approvals found' }}
+          locale={{
+            emptyText:
+              activeTab === 'queue'
+                ? 'No pending leave approvals in queue'
+                : activeTab === 'approved_by_me'
+                ? 'No leave requests approved by you yet'
+                : 'No leave requests found',
+          }}
           renderMobileCard={renderApprovalCard}
         />
       </Card>

@@ -20,7 +20,7 @@ export function useApproveLeave() {
     mutationFn: ({ id, notifyAdmins }: { id: string; notifyAdmins?: string[] }) =>
       leaveService.approveLeave(id, notifyAdmins),
     onSuccess: () => {
-      ["leaves", "my-leaves", "pending-approvals", "leave-balances", "leaveBalances"].forEach(
+      ["leaves", "my-leaves", "pending-approvals", "approved-by-me", "all-approvals", "leave-balances", "leaveBalances"].forEach(
         (k) => qc.invalidateQueries({ queryKey: [k] })
       );
     },

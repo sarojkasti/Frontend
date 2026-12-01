@@ -349,37 +349,46 @@ export const MyLeaveRequestsPage: React.FC<MyLeaveRequestsPageProps> = ({
       title: 'Approvers',
       key: 'approver',
       defaultWidth: 170,
-      render: (record: LeaveType) => (
-        <div className="flex flex-col gap-1 text-xs">
-          {record.managerApproverId && (
-            <Tooltip
-              title={`Approved by: ${record.managerApprover?.name || 'Manager'} at ${
-                record.managerApprovalTime
-                  ? moment(record.managerApprovalTime).format('MMM DD, YYYY HH:mm')
-                  : ''
-              }`}
-            >
-              <Tag color="cyan">Manager Approved</Tag>
-            </Tooltip>
-          )}
-          {record.adminApproverId && (
-            <Tooltip
-              title={`Approved by: ${record.adminApprover?.name || 'Admin'} at ${
-                record.adminApprovalTime
-                  ? moment(record.adminApprovalTime).format('MMM DD, YYYY HH:mm')
-                  : ''
-              }`}
-            >
-              <Tag color="purple">Admin Approved</Tag>
-            </Tooltip>
-          )}
-          {!record.managerApproverId && !record.adminApproverId && (
-            <Text type="secondary" style={{ fontSize: '11px' }}>
-              Pending review
-            </Text>
-          )}
-        </div>
-      ),
+      render: (record: LeaveType) => {
+        const hasSeparateManagerApproval =
+          !!record.managerApproverId && record.managerApproverId !== record.adminApproverId;
+        const adminRole = record.adminApprover?.role?.name?.toLowerCase() || '';
+        const adminTagLabel = ['superuser', 'superadmin'].includes(adminRole)
+          ? 'Superuser Approved'
+          : 'Admin Approved';
+
+        return (
+          <div className="flex flex-col gap-1 text-xs">
+            {hasSeparateManagerApproval && (
+              <Tooltip
+                title={`Approved by: ${record.managerApprover?.name || 'Manager'} at ${
+                  record.managerApprovalTime
+                    ? moment(record.managerApprovalTime).format('MMM DD, YYYY HH:mm')
+                    : ''
+                }`}
+              >
+                <Tag color="cyan">Manager Approved</Tag>
+              </Tooltip>
+            )}
+            {record.adminApproverId && (
+              <Tooltip
+                title={`Approved by: ${record.adminApprover?.name || 'Admin'} at ${
+                  record.adminApprovalTime
+                    ? moment(record.adminApprovalTime).format('MMM DD, YYYY HH:mm')
+                    : ''
+                }`}
+              >
+                <Tag color="purple">{adminTagLabel}</Tag>
+              </Tooltip>
+            )}
+            {!hasSeparateManagerApproval && !record.adminApproverId && (
+              <Text type="secondary" style={{ fontSize: '11px' }}>
+                Pending review
+              </Text>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: 'Actions',
@@ -545,11 +554,18 @@ export const MyLeaveRequestsPage: React.FC<MyLeaveRequestsPageProps> = ({
             <div>
               Applied on: {moment(record.createdAt).format('MMM DD, YYYY HH:mm')}
             </div>
-            {record.managerApprover && (
+            {record.managerApprover && record.managerApproverId !== record.adminApproverId && (
               <div>Manager Approver: {record.managerApprover.name}</div>
             )}
             {record.adminApprover && (
-              <div>Admin Approver: {record.adminApprover.name}</div>
+              <div>
+                {['superuser', 'superadmin'].includes(
+                  record.adminApprover?.role?.name?.toLowerCase() || ''
+                )
+                  ? 'Superuser Approver'
+                  : 'Admin Approver'}
+                : {record.adminApprover.name}
+              </div>
             )}
           </div>
         )}
@@ -597,36 +613,84 @@ export const MyLeaveRequestsPage: React.FC<MyLeaveRequestsPageProps> = ({
         </Space>
       </div>
 
-      {/* Summary KPI Badges */}
+      {/* Summary KPI Badges (clickable filters) */}
       <Row gutter={[12, 12]} className="mb-5">
         <Col xs={12} sm={6}>
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <div className="text-xs font-semibold text-slate-500">Total Requests</div>
-            <div className="text-2xl font-bold text-slate-900 mt-1">
+          <div
+            onClick={() => setStatusFilter('all')}
+            className={`bg-gradient-to-br from-white to-slate-50/70 rounded-2xl p-4 cursor-pointer transition-all duration-150 border-2 shadow-2xs hover:-translate-y-0.5 hover:shadow-sm ${
+              statusFilter === 'all'
+                ? 'border-slate-600'
+                : 'border-slate-200/90 hover:border-slate-300'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-600">Total Requests</span>
+              <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-xs">
+                <CalendarOutlined />
+              </span>
+            </div>
+            <div className="text-2xl font-bold text-slate-900 mt-2">
               {summaryCounts.total}
             </div>
           </div>
         </Col>
         <Col xs={12} sm={6}>
-          <div className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-2xl p-4 shadow-2xs">
-            <div className="text-xs font-semibold text-[#16a34a]">Approved</div>
-            <div className="text-2xl font-bold text-[#15803d] mt-1">
+          <div
+            onClick={() => setStatusFilter('approved')}
+            className={`bg-gradient-to-br from-white to-emerald-50/60 rounded-2xl p-4 cursor-pointer transition-all duration-150 border-2 shadow-2xs hover:-translate-y-0.5 hover:shadow-sm ${
+              statusFilter === 'approved'
+                ? 'border-emerald-500'
+                : 'border-emerald-200/80 hover:border-emerald-300'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-emerald-700">Approved</span>
+              <span className="w-7 h-7 rounded-lg bg-emerald-100/80 text-emerald-600 flex items-center justify-center text-xs">
+                <CheckCircleOutlined />
+              </span>
+            </div>
+            <div className="text-2xl font-bold text-emerald-900 mt-2">
               {summaryCounts.approved}
             </div>
           </div>
         </Col>
         <Col xs={12} sm={6}>
-          <div className="bg-[#fffbeb] border border-[#fde68a] rounded-2xl p-4 shadow-2xs">
-            <div className="text-xs font-semibold text-[#d97706]">Pending</div>
-            <div className="text-2xl font-bold text-[#b45309] mt-1">
+          <div
+            onClick={() => setStatusFilter('pending')}
+            className={`bg-gradient-to-br from-white to-amber-50/60 rounded-2xl p-4 cursor-pointer transition-all duration-150 border-2 shadow-2xs hover:-translate-y-0.5 hover:shadow-sm ${
+              statusFilter === 'pending'
+                ? 'border-amber-500'
+                : 'border-amber-200/80 hover:border-amber-300'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-amber-700">Pending</span>
+              <span className="w-7 h-7 rounded-lg bg-amber-100/80 text-amber-600 flex items-center justify-center text-xs">
+                <ClockCircleOutlined />
+              </span>
+            </div>
+            <div className="text-2xl font-bold text-amber-900 mt-2">
               {summaryCounts.pending}
             </div>
           </div>
         </Col>
         <Col xs={12} sm={6}>
-          <div className="bg-[#fef2f2] border border-[#fecaca] rounded-2xl p-4 shadow-2xs">
-            <div className="text-xs font-semibold text-[#dc2626]">Rejected</div>
-            <div className="text-2xl font-bold text-[#b91c1c] mt-1">
+          <div
+            onClick={() => setStatusFilter('rejected')}
+            className={`bg-gradient-to-br from-white to-rose-50/60 rounded-2xl p-4 cursor-pointer transition-all duration-150 border-2 shadow-2xs hover:-translate-y-0.5 hover:shadow-sm ${
+              statusFilter === 'rejected'
+                ? 'border-rose-500'
+                : 'border-rose-200/80 hover:border-rose-300'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-rose-700">Rejected</span>
+              <span className="w-7 h-7 rounded-lg bg-rose-100/80 text-rose-600 flex items-center justify-center text-xs">
+                <CloseCircleOutlined />
+              </span>
+            </div>
+            <div className="text-2xl font-bold text-rose-900 mt-2">
               {summaryCounts.rejected}
             </div>
           </div>
