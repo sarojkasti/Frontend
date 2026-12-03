@@ -100,6 +100,7 @@ import PhonebookPage from "@/pages/Phonebook";
 import PhonebookCategorySetting from "@/pages/Setting/PhonebookCategorySetting";
 import TrainingCategorySetting from "@/pages/Setting/TrainingCategorySetting";
 import TrainingPage from "@/pages/Training";
+import CourseDetailPage from "@/pages/Training/CourseDetail";
 import CoursePlayerPage from "@/pages/Training/CoursePlayer";
 import NotFound from "@/pages/NotFound";
 
@@ -806,6 +807,10 @@ const Router = [
 {
   path: "/training",
   element: <TrainingPage />,
+},
+{
+  path: "/training/courses/:courseId",
+  element: <CourseDetailPage />,
 },
 {
   path: "/training/learn/:courseId",

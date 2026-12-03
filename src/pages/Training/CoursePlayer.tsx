@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import "react-quill/dist/quill.snow.css";
 import {
   Alert,
   Avatar,
@@ -25,6 +26,7 @@ import {
   CommentOutlined,
   FilePdfOutlined,
   FileTextOutlined,
+  LinkOutlined,
   LockOutlined,
   PlayCircleOutlined,
   QuestionCircleOutlined,
@@ -51,6 +53,7 @@ const { Title, Text } = Typography;
 
 const CoursePlayerPage: React.FC = () => {
   const { courseId } = useParams<{ courseId: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { profile } = useSession();
@@ -74,11 +77,12 @@ const CoursePlayerPage: React.FC = () => {
 
   useEffect(() => {
     if (!data || selectedLessonId) return;
-    const preferredId = data.enrollment?.lastLessonId;
+    const requestedId = searchParams.get("lessonId");
+    const preferredId = requestedId || data.enrollment?.lastLessonId;
     const found = allLessons.find((l) => l.id === preferredId && !l.isLocked);
     const firstUnlocked = allLessons.find((l) => !l.isLocked);
     setSelectedLessonId(found?.id || firstUnlocked?.id || allLessons[0]?.id || null);
-  }, [data, allLessons, selectedLessonId]);
+  }, [data, allLessons, selectedLessonId, searchParams]);
 
   const activeLesson: TrainingLesson | undefined = useMemo(
     () => allLessons.find((l) => l.id === selectedLessonId),
@@ -221,31 +225,26 @@ const CoursePlayerPage: React.FC = () => {
   const watermarkText = `${profile?.name || "User"} • ${profile?.email || ""} • ${dayjs().format("YYYY-MM-DD HH:mm")}`;
 
   return (
-    <div
-      className={`p-2 sm:p-4 space-y-3 ${course.strictSystemOnly ? "select-none" : ""}`}
-      onContextMenu={(e) => {
-        if (course.strictSystemOnly) e.preventDefault();
-      }}
-    >
+    <div className="w-full space-y-2">
       {/* Top Bar */}
-      <Card styles={{ body: { padding: "12px 16px" } }}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Space>
+      <Card styles={{ body: { padding: "10px 14px" } }}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Space size={8}>
             <Button
+              type="text"
               icon={<ArrowLeftOutlined />}
-              onClick={() => navigate("/training")}
-            >
-              Back
-            </Button>
+              aria-label="Back"
+              onClick={() => navigate(`/training/courses/${course.id}`)}
+            />
             <div>
               <div className="flex items-center gap-2">
-                <Tag color="cyan">{course.code}</Tag>
+                <Tag color="cyan" className="m-0">{course.code}</Tag>
                 <Title level={5} style={{ margin: 0 }}>
                   {course.title}
                 </Title>
               </div>
               <Text type="secondary" className="text-xs">
-                {course.category} • {course.cpdHours} CPD Hours
+                {course.category}
                 {course.strictSystemOnly && " • System-Only Protected"}
               </Text>
             </div>
@@ -374,7 +373,7 @@ const CoursePlayerPage: React.FC = () => {
                         {activeLesson.durationMinutes} min
                       </Text>
                     </div>
-                    {activeLesson.contentType !== "quiz" && (
+                    {enrollment && activeLesson.contentType !== "quiz" && (
                       <Button
                         type={
                           activeLesson.progress?.status === "completed"
@@ -393,8 +392,19 @@ const CoursePlayerPage: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Protected Content Area with Watermark */}
-                  <div className="relative border border-slate-200 rounded-lg overflow-hidden bg-slate-950/5">
+                  {/* Protected Content Area with Watermark (select-none only on media/text, never on Quiz or Q&A) */}
+                  <div
+                    className={`relative border border-slate-200 rounded-lg overflow-hidden bg-slate-950/5 ${
+                      course.strictSystemOnly && activeLesson.contentType !== "quiz"
+                        ? "select-none"
+                        : ""
+                    }`}
+                    onContextMenu={(e) => {
+                      if (course.strictSystemOnly && activeLesson.contentType !== "quiz") {
+                        e.preventDefault();
+                      }
+                    }}
+                  >
                     {course.strictSystemOnly && (
                       <div
                         className="pointer-events-none absolute bottom-3 right-3 z-20 px-2 py-0.5 rounded bg-black/40 text-white/75 text-[10px] font-mono"
@@ -404,49 +414,176 @@ const CoursePlayerPage: React.FC = () => {
                       </div>
                     )}
 
-                    {activeLesson.contentType === "video" && (
-                      activeLesson.hasFile ? (
-                        <video
-                          ref={videoRef}
-                          key={activeLesson.id}
-                          controls
-                          controlsList="nodownload noplaybackrate"
-                          disablePictureInPicture
-                          onContextMenu={(e) => e.preventDefault()}
-                          onLoadedMetadata={() => {
-                            const pos = activeLesson.progress?.lastPositionSeconds || 0;
-                            if (videoRef.current && pos > 0) {
-                              videoRef.current.currentTime = pos;
-                            }
-                          }}
-                          onTimeUpdate={handleVideoTimeUpdate}
-                          onEnded={handleVideoEnded}
-                          className="w-full max-h-[480px] bg-black"
-                          src={getLessonStreamUrl(activeLesson.id)}
-                        />
-                      ) : (
-                        <Empty description="Video file not uploaded yet" className="py-12" />
-                      )
-                    )}
+                    {activeLesson.contentType === "video" && (() => {
+                      if (activeLesson.hasFile) {
+                        return (
+                          <video
+                            ref={videoRef}
+                            key={activeLesson.id}
+                            controls
+                            controlsList="nodownload noplaybackrate"
+                            disablePictureInPicture
+                            onContextMenu={(e) => e.preventDefault()}
+                            onLoadedMetadata={() => {
+                              const pos = activeLesson.progress?.lastPositionSeconds || 0;
+                              if (videoRef.current && pos > 0) {
+                                videoRef.current.currentTime = pos;
+                              }
+                            }}
+                            onTimeUpdate={handleVideoTimeUpdate}
+                            onEnded={handleVideoEnded}
+                            className="w-full max-h-[480px] bg-black"
+                            src={getLessonStreamUrl(activeLesson.id)}
+                          />
+                        );
+                      }
+                      const extUrl = activeLesson.externalUrl?.trim();
+                      if (extUrl) {
+                        const ytMatch = extUrl.match(
+                          /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{6,})/
+                        );
+                        const vimeoMatch = extUrl.match(/vimeo\.com\/(\d+)/);
+                        const driveMatch = extUrl.match(/drive\.google\.com\/file\/d\/([^/]+)/);
+                        const isDirectVideo = /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(extUrl);
+
+                        if (ytMatch) {
+                          return (
+                            <iframe
+                              title={activeLesson.title}
+                              src={`https://www.youtube.com/embed/${ytMatch[1]}`}
+                              className="w-full h-[480px] border-0 bg-black"
+                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                              allowFullScreen
+                            />
+                          );
+                        }
+                        if (vimeoMatch) {
+                          return (
+                            <iframe
+                              title={activeLesson.title}
+                              src={`https://player.vimeo.com/video/${vimeoMatch[1]}`}
+                              className="w-full h-[480px] border-0 bg-black"
+                              allow="autoplay; fullscreen; picture-in-picture"
+                              allowFullScreen
+                            />
+                          );
+                        }
+                        if (driveMatch) {
+                          return (
+                            <iframe
+                              title={activeLesson.title}
+                              src={`https://drive.google.com/file/d/${driveMatch[1]}/preview`}
+                              className="w-full h-[480px] border-0 bg-black"
+                              allowFullScreen
+                            />
+                          );
+                        }
+                        if (isDirectVideo) {
+                          return (
+                            <video
+                              ref={videoRef}
+                              key={`${activeLesson.id}-ext`}
+                              controls
+                              onTimeUpdate={handleVideoTimeUpdate}
+                              onEnded={handleVideoEnded}
+                              className="w-full max-h-[480px] bg-black"
+                              src={extUrl}
+                            />
+                          );
+                        }
+                        return (
+                          <div className="bg-white">
+                            <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-slate-50">
+                              <span className="text-xs text-slate-600 truncate mr-3">{extUrl}</span>
+                              <Button
+                                size="small"
+                                type="link"
+                                icon={<LinkOutlined />}
+                                href={extUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                Open Video Link
+                              </Button>
+                            </div>
+                            <iframe
+                              title={activeLesson.title}
+                              src={extUrl}
+                              className="w-full h-[460px] border-0 bg-black"
+                              allowFullScreen
+                            />
+                          </div>
+                        );
+                      }
+                      return <Empty description="Video file or link not added yet" className="py-12" />;
+                    })()}
 
                     {(activeLesson.contentType === "pdf" ||
-                      activeLesson.contentType === "document") && (
-                      activeLesson.hasFile ? (
-                        <iframe
-                          title={activeLesson.title}
-                          src={`${getLessonStreamUrl(activeLesson.id)}#toolbar=0&navpanes=0`}
-                          className="w-full h-[540px] border-0 bg-white"
-                        />
-                      ) : (
-                        <Empty description="Document not uploaded yet" className="py-12" />
-                      )
-                    )}
+                      activeLesson.contentType === "document") && (() => {
+                      if (activeLesson.hasFile) {
+                        return (
+                          <iframe
+                            title={activeLesson.title}
+                            src={`${getLessonStreamUrl(activeLesson.id)}#toolbar=0&navpanes=0`}
+                            className="w-full h-[540px] border-0 bg-white"
+                          />
+                        );
+                      }
+                      const extUrl = activeLesson.externalUrl?.trim();
+                      if (extUrl) {
+                        const driveMatch = extUrl.match(/drive\.google\.com\/file\/d\/([^/]+)/);
+                        const embedSrc = driveMatch
+                          ? `https://drive.google.com/file/d/${driveMatch[1]}/preview`
+                          : extUrl;
+                        return (
+                          <div className="bg-white">
+                            <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-slate-50">
+                              <span className="text-xs text-slate-600 truncate mr-3">{extUrl}</span>
+                              <Button
+                                size="small"
+                                type="link"
+                                icon={<LinkOutlined />}
+                                href={extUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                Open Document Link
+                              </Button>
+                            </div>
+                            <iframe
+                              title={activeLesson.title}
+                              src={embedSrc}
+                              className="w-full h-[500px] border-0 bg-white"
+                            />
+                          </div>
+                        );
+                      }
+                      return <Empty description="Document file or link not added yet" className="py-12" />;
+                    })()}
 
                     {activeLesson.contentType === "rich_text" && (
-                      <div className="p-5 bg-white prose max-w-none whitespace-pre-wrap text-slate-800">
-                        {activeLesson.richTextContent || "No content available."}
-                      </div>
+                      <div
+                        className="p-5 bg-white ql-editor prose max-w-none text-slate-800"
+                        dangerouslySetInnerHTML={{
+                          __html:
+                            activeLesson.richTextContent ||
+                            "<p>No content available.</p>",
+                        }}
+                      />
                     )}
+
+                    {(activeLesson.contentType === "video" ||
+                      activeLesson.contentType === "pdf" ||
+                      activeLesson.contentType === "document") &&
+                      activeLesson.richTextContent &&
+                      activeLesson.richTextContent.replace(/<[^>]*>/g, "").trim().length > 0 && (
+                        <div
+                          className="p-5 bg-white border-t border-slate-200 ql-editor prose max-w-none text-slate-800"
+                          dangerouslySetInnerHTML={{
+                            __html: activeLesson.richTextContent,
+                          }}
+                        />
+                      )}
 
                     {activeLesson.contentType === "quiz" && (
                       <div className="p-5 bg-white space-y-4">
@@ -506,7 +643,7 @@ const CoursePlayerPage: React.FC = () => {
               )}
             </Card>
 
-            {/* Lesson Q&A / Discussion */}
+            {/* Lesson Q&A / Discussion (copy/paste explicitly enabled) */}
             {activeLesson && !activeLesson.isLocked && (
               <Card
                 title={
@@ -516,14 +653,21 @@ const CoursePlayerPage: React.FC = () => {
                   </span>
                 }
                 size="small"
+                className="select-text"
               >
                 <div className="space-y-3">
-                  <div className="flex gap-2">
-                    <Input
-                      placeholder="Ask a question or share a note about this lesson..."
+                  <div className="flex flex-col sm:flex-row gap-2 items-end">
+                    <Input.TextArea
+                      rows={2}
+                      placeholder="Ask a question, paste your answer, or share a note about this lesson..."
                       value={commentText}
                       onChange={(e) => setCommentText(e.target.value)}
-                      onPressEnter={handlePostComment}
+                      onPressEnter={(e) => {
+                        if (!e.shiftKey) {
+                          e.preventDefault();
+                          handlePostComment();
+                        }
+                      }}
                     />
                     <Button
                       type="primary"

@@ -1,37 +1,35 @@
 import React, { useState } from "react";
 import {
-  Card,
-  Row,
-  Col,
-  Input,
-  Select,
-  Tag,
+  Avatar,
   Button,
-  Spin,
+  Card,
+  Col,
   Empty,
+  Input,
   Progress,
+  Row,
+  Select,
+  Spin,
+  Tag,
+  Tooltip,
 } from "antd";
 import {
-  SearchOutlined,
-  PlusOutlined,
   ClockCircleOutlined,
-  PlayCircleOutlined,
-  SettingOutlined,
-  TeamOutlined,
   LockOutlined,
+  PlayCircleOutlined,
+  PlusOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import {
-  useTrainingCourses,
-  useTrainingCategories,
   useMyCourseEnrollments,
   useSelfEnrollCourse,
+  useTrainingCategories,
+  useTrainingCourses,
 } from "@/hooks/training/useTraining";
 import { useSession } from "@/context/SessionContext";
 import { TrainingCourse } from "@/types/training";
 import CreateCourseModal from "./CreateCourseModal";
-import CourseBuilderModal from "./CourseBuilderModal";
-import CourseEnrollModal from "./CourseEnrollModal";
 
 interface CourseCatalogProps {
   mode?: "studio" | "student";
@@ -42,8 +40,6 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isCreateCourseOpen, setIsCreateCourseOpen] = useState(false);
-  const [builderCourse, setBuilderCourse] = useState<TrainingCourse | null>(null);
-  const [enrollCourse, setEnrollCourse] = useState<TrainingCourse | null>(null);
 
   const { profile } = useSession();
   const roleName = (profile?.role?.name || "").toLowerCase().trim();
@@ -65,7 +61,6 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
       .map((e: any) => [e.courseId || e.course?.id, e])
   );
 
-  // In student mode, show enrolled courses + open self-enrollment courses
   const visibleCourses =
     mode === "student"
       ? courses.filter(
@@ -87,7 +82,7 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* Compact Filter & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex flex-col sm:flex-row gap-2 flex-1">
@@ -150,12 +145,16 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
           {visibleCourses.map((course: TrainingCourse) => {
             const myEnrollment = enrollmentByCourseId.get(course.id);
             const moduleCount = course.modules?.length || 0;
+            const enrolledUsers = (course.enrollments || [])
+              .map((e) => e.user)
+              .filter(Boolean) as Array<{ id: string; name: string; avatar?: string }>;
 
             return (
               <Col xs={24} sm={12} lg={8} key={course.id}>
                 <Card
                   hoverable
-                  className="h-full flex flex-col justify-between border-t-4 border-t-blue-600 rounded-lg"
+                  onClick={() => navigate(`/training/courses/${course.id}`)}
+                  className="h-full flex flex-col justify-between border-t-4 border-t-blue-600 rounded-lg cursor-pointer transition-shadow hover:shadow-md"
                   styles={{
                     body: {
                       display: "flex",
@@ -171,10 +170,19 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
                         {course.code}
                       </Tag>
                       <div className="flex items-center gap-1">
+                        {course.accessPolicy && course.accessPolicy.mode !== "always" && (
+                          <Tooltip title="Timed Access Policy">
+                            <Tag color="geekblue" icon={<ClockCircleOutlined />} className="m-0 text-[11px]">
+                              Timed
+                            </Tag>
+                          </Tooltip>
+                        )}
                         {course.strictSystemOnly && (
-                          <Tag icon={<LockOutlined />} color="default" className="m-0 text-[11px]">
-                            System Only
-                          </Tag>
+                          <Tooltip title="System-Only Viewing">
+                            <Tag icon={<LockOutlined />} color="default" className="m-0 text-[11px]">
+                              Protected
+                            </Tag>
+                          </Tooltip>
                         )}
                         <Tag color={getLevelColor(course.level)} className="capitalize m-0">
                           {course.level}
@@ -183,7 +191,7 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
                     </div>
 
                     <h3
-                      className="font-semibold text-base text-slate-900 line-clamp-2 mb-1"
+                      className="font-semibold text-base text-slate-900 line-clamp-1 mb-0.5"
                       title={course.title}
                     >
                       {course.title}
@@ -194,24 +202,21 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
                       {course.instructor?.name ? ` • ${course.instructor.name}` : ""}
                     </div>
 
-                    <p className="text-xs text-slate-600 line-clamp-3 mb-3 min-h-[44px]">
+                    <p className="text-xs text-slate-600 line-clamp-2 mb-3 min-h-[32px]">
                       {course.description || "No description provided."}
                     </p>
 
                     <div className="flex items-center justify-between text-xs text-slate-500 py-2 border-t border-slate-100">
-                      <span className="flex items-center gap-1">
+                      <span className="inline-flex items-center gap-1">
                         <ClockCircleOutlined /> {course.durationMinutes} mins
                       </span>
-                      <span>{moduleCount} module(s)</span>
-                      {course.accessPolicy && course.accessPolicy.mode !== "always" && (
-                        <Tag color="orange" className="m-0 text-[11px]">
-                          Timed Access
-                        </Tag>
-                      )}
+                      <span>
+                        {moduleCount} {moduleCount === 1 ? "module" : "modules"}
+                      </span>
                     </div>
 
                     {myEnrollment && (
-                      <div className="mt-2 mb-2">
+                      <div className="mt-2">
                         <Progress
                           percent={Math.round(Number(myEnrollment.progressPercent || 0))}
                           size="small"
@@ -220,9 +225,36 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
                     )}
                   </div>
 
-                  {/* Card Footer Actions */}
-                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 mt-2">
-                    <div className="flex flex-wrap gap-1.5">
+                  {/* Clean Card Footer: Enrolled User Avatars + Preview/Action */}
+                  <div
+                    className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 mt-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center min-h-[28px]">
+                      {enrolledUsers.length > 0 ? (
+                        <Avatar.Group max={{ count: 4 }} size="small">
+                          {enrolledUsers.map((u) => (
+                            <Tooltip key={u.id} title={u.name}>
+                              <Avatar
+                                size="small"
+                                className="bg-blue-600 text-white text-xs"
+                                src={
+                                  u.avatar
+                                    ? `${import.meta.env.VITE_BACKEND_URI}/document/${u.avatar}`
+                                    : undefined
+                                }
+                              >
+                                {u.name?.[0]?.toUpperCase() || "U"}
+                              </Avatar>
+                            </Tooltip>
+                          ))}
+                        </Avatar.Group>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">No students yet</span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
                       {(myEnrollment || (mode === "studio" && isTeacher)) && (
                         <Button
                           size="small"
@@ -237,7 +269,7 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
                             : "Preview"}
                         </Button>
                       )}
-                      {!myEnrollment && course.allowSelfEnrollment && (
+                      {!myEnrollment && !isAdmin && course.allowSelfEnrollment && (
                         <Button
                           size="small"
                           type="primary"
@@ -249,29 +281,6 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
                         </Button>
                       )}
                     </div>
-
-                    {mode === "studio" && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {isTeacher && (
-                          <Button
-                            size="small"
-                            icon={<SettingOutlined />}
-                            onClick={() => setBuilderCourse(course)}
-                          >
-                            Content & Timing
-                          </Button>
-                        )}
-                        {isAdmin && (
-                          <Button
-                            size="small"
-                            icon={<TeamOutlined />}
-                            onClick={() => setEnrollCourse(course)}
-                          >
-                            Enroll
-                          </Button>
-                        )}
-                      </div>
-                    )}
                   </div>
                 </Card>
               </Col>
@@ -283,18 +292,6 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
       <CreateCourseModal
         open={isCreateCourseOpen}
         onCancel={() => setIsCreateCourseOpen(false)}
-      />
-
-      <CourseBuilderModal
-        open={Boolean(builderCourse)}
-        course={builderCourse}
-        onClose={() => setBuilderCourse(null)}
-      />
-
-      <CourseEnrollModal
-        open={Boolean(enrollCourse)}
-        course={enrollCourse}
-        onClose={() => setEnrollCourse(null)}
       />
     </div>
   );

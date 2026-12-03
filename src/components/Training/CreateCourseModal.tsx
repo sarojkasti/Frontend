@@ -93,7 +93,6 @@ const CreateCourseModal: React.FC<CreateCourseModalProps> = ({ open, onCancel })
         initialValues={{
           level: "beginner",
           cpdHours: 0,
-          durationMinutes: 60,
           isMandatory: false,
           status: "active",
           courseType: "self_paced",
@@ -213,17 +212,12 @@ const CreateCourseModal: React.FC<CreateCourseModalProps> = ({ open, onCancel })
         </Row>
 
         <Row gutter={[16, 0]}>
-          <Col xs={24} sm={8}>
-            <Form.Item name="durationMinutes" label="Estimated Duration (Mins)">
-              <InputNumber min={5} step={15} className="w-full" />
-            </Form.Item>
-          </Col>
-          <Col xs={24} sm={8}>
+          <Col xs={24} sm={12}>
             <Form.Item name="passingScore" label="Quiz Pass Score (%)">
               <InputNumber min={0} max={100} className="w-full" />
             </Form.Item>
           </Col>
-          <Col xs={24} sm={8}>
+          <Col xs={24} sm={12}>
             <Form.Item
               name="cpdHours"
               label="Credit Hours (Optional)"

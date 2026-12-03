@@ -57,15 +57,29 @@ export interface TrainingCourse {
   instructor?: { id: string; name: string; email?: string };
   accessPolicy?: TrainingAccessPolicy | null;
   modules?: TrainingModule[];
+  enrollments?: Array<{
+    id: string;
+    user?: { id: string; name: string; avatar?: string };
+  }>;
   batches?: TrainingBatch[];
   createdAt?: string;
   updatedAt?: string;
 }
 
+export interface TrainingAccessRule {
+  id: string;
+  mode: 'allow_window' | 'ban_window';
+  allowedDays: number[];
+  startTime: string;
+  endTime: string;
+  label?: string;
+}
+
 export interface TrainingAccessPolicy {
   id?: string;
   courseId?: string;
-  mode: 'always' | 'allow_window' | 'ban_window';
+  mode: 'always' | 'allow_window' | 'ban_window' | 'custom_rules';
+  rules?: TrainingAccessRule[];
   allowedDays: number[];
   startTime?: string;
   endTime?: string;
@@ -112,6 +126,7 @@ export interface TrainingLesson {
   mimeType?: string;
   originalFileName?: string;
   richTextContent?: string | null;
+  externalUrl?: string | null;
   durationMinutes: number;
   durationSeconds?: number;
   sortOrder: number;

@@ -128,7 +128,7 @@ const AdminMonitoringTable: React.FC = () => {
       defaultWidth: 100,
       render: (_val, record) =>
         record.quizScore !== null && record.quizScore !== undefined ? (
-          <Tag color={record.quizScore >= 70 ? "green" : "orange"}>
+          <Tag color={record.quizScore >= 70 ? "green" : "blue"}>
             {record.quizScore}%
           </Tag>
         ) : (

@@ -66,6 +66,11 @@ export const createModule = async (courseId: string, payload: Partial<TrainingMo
   return res.data;
 };
 
+export const updateModule = async (moduleId: string, payload: Partial<TrainingModule>): Promise<TrainingModule> => {
+  const res = await axios.patch(`${backendURI}/training/modules/${moduleId}`, payload);
+  return res.data;
+};
+
 export const deleteModule = async (moduleId: string) => {
   const res = await axios.delete(`${backendURI}/training/modules/${moduleId}`);
   return res.data;
@@ -73,6 +78,11 @@ export const deleteModule = async (moduleId: string) => {
 
 export const createLesson = async (moduleId: string, payload: Partial<TrainingLesson>): Promise<TrainingLesson> => {
   const res = await axios.post(`${backendURI}/training/modules/${moduleId}/lessons`, payload);
+  return res.data;
+};
+
+export const updateLesson = async (lessonId: string, payload: Partial<TrainingLesson>): Promise<TrainingLesson> => {
+  const res = await axios.patch(`${backendURI}/training/lessons/${lessonId}`, payload);
   return res.data;
 };
 
