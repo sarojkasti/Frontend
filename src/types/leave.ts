@@ -56,11 +56,19 @@ export interface LeaveType {
     id: string;
     name: string;
     email: string;
+    role?: {
+      name: string;
+      displayName?: string;
+    };
   };
   adminApprover?: {
     id: string;
     name: string;
     email: string;
+    role?: {
+      name: string;
+      displayName?: string;
+    };
   };
   managerApprovalTime?: string;
   adminApprovalTime?: string;

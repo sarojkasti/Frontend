@@ -19,6 +19,7 @@ import { UseMutationResult } from "@tanstack/react-query";
 export const getLeaveStatusColor = (status: string): string => {
   const colors: Record<string, string> = {
     pending: 'orange',
+    clarification_requested: 'gold',
     approved_by_manager: 'cyan',
     approved: 'green',
     rejected: 'red',
@@ -35,6 +36,7 @@ export const getLeaveStatusColor = (status: string): string => {
 export const getLeaveStatusText = (status: string): string => {
   const statusTexts: Record<string, string> = {
     pending: 'Pending Manager Approval',
+    clarification_requested: 'Clarification Requested',
     approved_by_manager: 'Approved by Manager', 
     approved: 'Fully Approved',
     rejected: 'Rejected',

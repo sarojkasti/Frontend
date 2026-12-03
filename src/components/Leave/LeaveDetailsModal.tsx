@@ -62,39 +62,116 @@ const LeaveDetailsModal: React.FC<LeaveDetailsModalProps> = ({
 
   const getApprovalSteps = (): Array<{
     title: string;
+    description?: string;
     status: "error" | "finish" | "process" | "wait";
     icon: JSX.Element;
   }> => {
-    // New simplified two-level approval process: Manager → Admin
-    const steps = [
+    const adminRole = leave.adminApprover?.role?.name?.toLowerCase() || '';
+    const isSuperuserApprover = ['superuser', 'superadmin'].includes(adminRole);
+    const approverRoleLabel = adminRole
+      ? isSuperuserApprover
+        ? 'Superuser'
+        : 'Admin'
+      : 'Admin/Superuser';
+
+    const hasSeparateManagerApproval =
+      !!leave.managerApproverId && leave.managerApproverId !== leave.adminApproverId;
+
+    const formatApproverDesc = (name?: string, time?: string) => {
+      if (!name) return undefined;
+      return time
+        ? `Approved by ${name} on ${moment(time).format('MMM DD, YYYY [at] HH:mm')}`
+        : `Approved by ${name}`;
+    };
+
+    // Direct approval by Admin or Superuser (no separate manager review)
+    if (leave.status === 'approved' && !!leave.adminApproverId && !hasSeparateManagerApproval) {
+      return [
+        {
+          title: 'Applied',
+          status: 'finish',
+          icon: <UserOutlined />,
+        },
+        {
+          title: `${approverRoleLabel} Approved`,
+          description: formatApproverDesc(leave.adminApprover?.name, leave.adminApprovalTime),
+          status: 'finish',
+          icon: <CheckCircleOutlined />,
+        },
+      ];
+    }
+
+    // Manager/Admin own leave request submitted directly to Admin/Superuser
+    if (leave.status === 'approved_by_manager' && !leave.managerApproverId) {
+      return [
+        {
+          title: 'Applied',
+          status: 'finish',
+          icon: <UserOutlined />,
+        },
+        {
+          title: 'Admin/Superuser Approval',
+          status: 'process',
+          icon: <ClockCircleOutlined />,
+        },
+      ];
+    }
+
+    // Standard two-level approval process: Manager -> Admin/Superuser
+    const managerPending =
+      leave.status === 'pending' || leave.status === 'clarification_requested';
+    const rejectedAtManager = leave.status === 'rejected' && !leave.managerApproverId;
+    const rejectedAtAdmin = leave.status === 'rejected' && !!leave.managerApproverId;
+
+    return [
       {
         title: 'Applied',
-        status: 'finish' as "finish",
-        icon: <UserOutlined />
+        status: 'finish',
+        icon: <UserOutlined />,
       },
       {
         title: 'Manager Review',
-        status: leave.status === 'pending' ? 'process' as "process" : 
-               leave.status === 'rejected' ? 'error' as "error" : 'finish' as "finish",
-        icon: leave.status === 'rejected' ? <CloseCircleOutlined /> : <CheckCircleOutlined />
+        description: hasSeparateManagerApproval
+          ? formatApproverDesc(leave.managerApprover?.name, leave.managerApprovalTime)
+          : undefined,
+        status: managerPending
+          ? 'process'
+          : rejectedAtManager
+          ? 'error'
+          : 'finish',
+        icon: rejectedAtManager ? <CloseCircleOutlined /> : <CheckCircleOutlined />,
       },
       {
-        title: 'Admin/Superuser Approval',
-        status: leave.status === 'approved_by_manager' ? 'process' as "process" :
-               leave.status === 'approved' ? 'finish' as "finish" :
-               leave.status === 'rejected' ? 'error' as "error" : 'wait' as "wait",
-        icon: leave.status === 'rejected' ? <CloseCircleOutlined /> : <CheckCircleOutlined />
-      }
+        title: leave.status === 'approved' ? `${approverRoleLabel} Approved` : `${approverRoleLabel} Approval`,
+        description:
+          leave.status === 'approved'
+            ? formatApproverDesc(leave.adminApprover?.name, leave.adminApprovalTime)
+            : undefined,
+        status:
+          leave.status === 'approved_by_manager'
+            ? 'process'
+            : leave.status === 'approved'
+            ? 'finish'
+            : rejectedAtAdmin
+            ? 'error'
+            : 'wait',
+        icon: rejectedAtAdmin ? <CloseCircleOutlined /> : <CheckCircleOutlined />,
+      },
     ];
-
-    return steps;
   };
 
   const calculateDays = () => {
+    if (leave.isFractional) return leave.fractionalDuration || 0.5;
+    if (leave.isCustomDates && leave.customDates) return leave.customDates.length;
     const start = moment(leave.startDate);
     const end = moment(leave.endDate);
     return end.diff(start, 'days') + 1;
   };
+
+  const employeeName =
+    leave.user?.name ||
+    `${(leave.user as any)?.firstName || ''} ${(leave.user as any)?.lastName || ''}`.trim() ||
+    'Unknown';
 
   return (
     <Modal
@@ -119,12 +196,12 @@ const LeaveDetailsModal: React.FC<LeaveDetailsModalProps> = ({
         <Descriptions.Item label="Employee">
           <Space>
             <UserOutlined />
-            {leave.user.firstName} {leave.user.lastName}
+            {employeeName}
           </Space>
         </Descriptions.Item>
         
         <Descriptions.Item label="Leave Type">
-          <Tag color="blue">{leave.type}</Tag>
+          <Tag color="blue">{leave.leaveType?.name || leave.type}</Tag>
         </Descriptions.Item>
         
         <Descriptions.Item label="Period">

@@ -1,1 +1,94 @@
-import { useQuery } from '@tanstack/react-query';import axios from 'axios';import { useSession } from '../../context/SessionContext';const backendURI = import.meta.env.VITE_BACKEND_URI;interface Approver {  id: string;  name?: string;  firstName?: string;  lastName?: string;  email: string;  role: {    name: string;    displayName?: string;  };}const fetchManagersAndAdmins = async (): Promise<Approver[]> => {  try {    // Try to fetch all users and filter by role    const usersResponse = await axios.get(`${backendURI}/users`);    // Extract users from the results array    const users = usersResponse.data.results || usersResponse.data;    // Filter users with relevant roles    const approvers = users.filter((user: any) => {      const roleName = user.role?.name?.toLowerCase();      return roleName === 'projectmanager' ||              roleName === 'administrator' ||              roleName === 'superuser';    });    return approvers;  } catch (error) {    return [];  }};export const useApprovers = () => {  const { profile } = useSession();  return useQuery({    queryKey: ['all-approvers'],    queryFn: fetchManagersAndAdmins,    staleTime: 5 * 60 * 1000, // 5 minutes    select: (data) => {      const userRole = (profile as any)?.role?.name?.toLowerCase();      // Role-based filtering based on hierarchy      let filteredUsers;      if (userRole === 'projectmanager') {        // Project managers can request to administrators and superusers        filteredUsers = data.filter(user =>           user.role.name.toLowerCase() === 'administrator' ||           user.role.name.toLowerCase() === 'superuser'        );      } else if (userRole === 'administrator') {        // Administrators can only request to superusers        filteredUsers = data.filter(user => user.role.name.toLowerCase() === 'superuser');      } else {        // Regular employees (others) can only request to project managers        filteredUsers = data.filter(user =>           user.role.name.toLowerCase() === 'projectmanager'        );      }      return filteredUsers;    }  });};
+
+import { useQuery } from '@tanstack/react-query';
+import axios from 'axios';
+import { useSession } from '../../context/SessionContext';
+
+const backendURI = import.meta.env.VITE_BACKEND_URI;
+
+export interface Approver {
+  id: string;
+  name?: string;
+  firstName?: string;
+  lastName?: string;
+  email: string;
+  role: {
+    name: string;
+    displayName?: string;
+  };
+}
+
+const fetchManagersAndAdmins = async (
+  role: string
+): Promise<Approver[]> => {
+  try {
+    const usersResponse = await axios.get(
+      `${backendURI}/users/role/${role}`
+    );
+
+    return usersResponse.data.results || usersResponse.data || [];
+  } catch (error) {
+    console.error('Failed to fetch approvers:', error);
+    return [];
+  }
+};
+
+export const useApprovers = () => {
+  const { profile } = useSession();
+
+  const userRole =
+    (profile as any)?.role?.name?.toLowerCase() || '';
+
+  const currentUserId = (profile as any)?.id;
+
+  let adminrole = 'superuser';
+
+  if (['auditjunior', 'auditsenior'].includes(userRole)) {
+    adminrole = 'projectmanager';
+  } else if (userRole === 'projectmanager') {
+    adminrole = 'admin';
+  } else if (userRole === 'admin') {
+    adminrole = 'superuser';
+  } else if (userRole === 'administrator') {
+    adminrole = 'superuser';
+  } else if (userRole === 'superuser') {
+    adminrole = ''
+  }
+
+  return useQuery({
+    queryKey: ['all-approvers', adminrole, userRole, currentUserId],
+
+    queryFn: () => fetchManagersAndAdmins(adminrole),
+
+    enabled: !!userRole,
+
+    staleTime: 5 * 60 * 1000,
+
+    select: (data) => {
+      let filteredUsers: Approver[] = data;
+
+      if (['administrator', 'admin'].includes(userRole)) {
+        filteredUsers = data.filter((user) => {
+          const r = user.role?.name?.toLowerCase();
+          return ['superuser', 'administrator', 'admin'].includes(r);
+        });
+      } else if (
+        ['projectmanager', 'manager'].includes(userRole)
+      ) {
+        filteredUsers = data.filter((user) => {
+          const r = user.role?.name?.toLowerCase();
+          return ['administrator', 'admin', 'superuser'].includes(r);
+        });
+      }
+
+      if (currentUserId) {
+        filteredUsers = filteredUsers.filter(
+          (user) => user.id !== currentUserId
+        );
+      }
+
+      return filteredUsers.length > 0
+        ? filteredUsers
+        : data.filter((user) => user.id !== currentUserId);
+    },
+  });
+};

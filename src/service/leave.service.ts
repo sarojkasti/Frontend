@@ -136,6 +136,16 @@ export const getPendingApprovals = async () => {
   return response.data;
 };
 
+export const getApprovedByMe = async () => {
+  const response = await axios.get(`${backendURI}/leave/approvals/approved-by-me`);
+  return response.data;
+};
+
+export const getAllApprovals = async () => {
+  const response = await axios.get(`${backendURI}/leave/approvals/all`);
+  return response.data;
+};
+
 export const getLeaveCalendarView = async (
   from: string,
   to: string,

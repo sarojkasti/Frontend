@@ -70,7 +70,9 @@ const LeaveBalanceManagement: React.FC = () => {
 
   const [users, setUsers] = useState<any[]>([]);
   const [isUsersLoading, setIsUsersLoading] = useState(false);
-  const { data: leaveTypes = [], isLoading: isLoadingLeaveTypes } = useActiveLeaveTypes();
+  const { data: leaveTypesRaw = [], isLoading: isLoadingLeaveTypes } = useActiveLeaveTypes();
+  // Client-side safety filter: only show active leave types in allocation dropdowns
+  const leaveTypes = (leaveTypesRaw as any[]).filter((lt: any) => lt.isActive !== false);
 
   // Ledger state
   const [selectedLedgerUserId, setSelectedLedgerUserId] = useState<string | undefined>();
@@ -354,6 +356,9 @@ const LeaveBalanceManagement: React.FC = () => {
                         </Select.Option>
                       ))}
                     </Select>
+                    {leaveTypes.length === 0 && !isLoadingLeaveTypes && (
+                      <span style={{ color: '#faad14', fontSize: 12 }}>No active leave types available</span>
+                    )}
                   </Form.Item>
                 </Col>
                 <Col xs={24} sm={12} md={4}>
