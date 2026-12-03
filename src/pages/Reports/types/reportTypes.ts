@@ -13,7 +13,8 @@ export type ActiveReportKey =
   | "availability"
   | "project_insights"
   | "client_audit"
-  | "recent_changes";
+  | "recent_changes"
+  | "daily_summary";
 
 export type DatePreset =
   | "today"

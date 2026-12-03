@@ -27,6 +27,7 @@ import UserAvailabilityDashboard from "@/pages/Project/availability";
 import ProjectInsightsReport from "./components/ProjectInsightsReport";
 import ClientAuditReport from "./components/ClientAuditReport";
 import RecentChangesReport from "./components/RecentChangesReport";
+import DailySummaryReport from "./components/DailySummaryReport";
 import { ActiveReportKey } from "./types/reportTypes";
 import { stripHtml } from "@/utils/formatUtils";
 import {
@@ -219,6 +220,18 @@ const REPORT_CATALOG: ReportCatalogItem[] = [
     tag: "Recent Activity Audit",
     tagColor: "geekblue",
     badge: "Live Feed",
+  },
+  {
+    key: "daily_summary",
+    title: "Daily Operational Summary",
+    description: "Real-time summary up to current time covering Attendance, Projects (created/started/updated/completed), Leaves, Tasks, and User Work Hours. Automatically skipped on holidays.",
+    category: "Analytics & Dashboards",
+    icon: <BarChartOutlined style={{ fontSize: 20, color: "#0284c7" }} />,
+    iconBg: "bg-sky-50 border border-sky-100",
+    iconColor: "#0284c7",
+    tag: "Daily Summary",
+    tagColor: "cyan",
+    badge: "As of Now",
   },
 ];
 
@@ -1140,6 +1153,14 @@ const ReportsPage: React.FC<ReportsPageProps> = ({ defaultReport }) => {
     return (
       <div className="pb-16 sm:pb-0 px-2 sm:px-0">
         <RecentChangesReport onBack={() => handleSelectReport(null)} />
+      </div>
+    );
+  }
+
+  if (selectedReport === "daily_summary") {
+    return (
+      <div className="pb-16 sm:pb-0 px-2 sm:px-0">
+        <DailySummaryReport onBack={() => handleSelectReport(null)} />
       </div>
     );
   }

@@ -1,23 +1,23 @@
-import { useState, useEffect } from 'react';
-import { Card, Form, Switch, InputNumber, Select, Button, message, Spin, Typography, Input } from 'antd';
-import { SaveOutlined, MailOutlined, ArrowLeftOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
-import { getMailSettings, updateMailSettings } from '../../service/mailSettings.service';
-import { fetchRole } from '../../service/role.service';
+import { useState, useEffect } from "react";
+import { Button, Card, Input, Space, Tabs, Tooltip, message } from "antd";
+import {
+  ArrowLeftOutlined,
+  FileTextOutlined,
+  LinkOutlined,
+  ClockCircleOutlined,
+  BarChartOutlined,
+  PlusOutlined,
+  SearchOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
+import { fetchRole } from "../../service/role.service";
+import EmailTemplatesTab from "../../components/settings/mail/EmailTemplatesTab";
+import TemplateAssignmentsTab from "../../components/settings/mail/TemplateAssignmentsTab";
+import AttendanceRemindersTab from "../../components/settings/mail/AttendanceRemindersTab";
+import DailyReportTab from "../../components/settings/mail/DailyReportTab";
 
-const { Title, Paragraph } = Typography;
-const { Option } = Select;
-
-interface MailSettingsFormData {
-  enabled: boolean;
-  clockInRemindersEnabled: boolean;
-  clockOutRemindersEnabled: boolean;
-  gracePeriodMinutes: number;
-  cronSchedule: string;
-  excludedRoles: string[];
-}
-
-interface Role {
+interface RoleItem {
   id: string;
   name: string;
   displayName?: string;
@@ -25,251 +25,144 @@ interface Role {
 
 const MailSettings = () => {
   const navigate = useNavigate();
-  const [form] = Form.useForm();
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [roles, setRoles] = useState<Role[]>([]);
-  const [settings, setSettings] = useState<MailSettingsFormData | null>(null);
+  const [roles, setRoles] = useState<RoleItem[]>([]);
+  const [activeTab, setActiveTab] = useState("templates");
+  const [templateRefreshSignal, setTemplateRefreshSignal] = useState(0);
+  const [assignmentRefreshSignal, setAssignmentRefreshSignal] = useState(0);
+  const [templateSearch, setTemplateSearch] = useState("");
+  const [openCreateSignal, setOpenCreateSignal] = useState(0);
 
   useEffect(() => {
-    loadSettings();
+    const loadRoles = async () => {
+      try {
+        const response = await fetchRole({ limit: 100, page: 1 });
+        let rolesData: RoleItem[] = [];
+        if (response?.results) {
+          rolesData = response.results;
+        } else if (response?.data) {
+          rolesData = response.data;
+        } else if (Array.isArray(response)) {
+          rolesData = response;
+        }
+        setRoles(rolesData);
+      } catch {
+        message.error("Failed to load roles");
+      }
+    };
     loadRoles();
   }, []);
 
-  const loadSettings = async () => {
-    try {
-      setLoading(true);
-      const response = await getMailSettings();
-      setSettings(response);
-      form.setFieldsValue(response);
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to load mail settings');
-    } finally {
-      setLoading(false);
+  const renderTabExtra = () => {
+    if (activeTab === "templates") {
+      return (
+        <Space size={8}>
+          <Input
+            placeholder="Search templates..."
+            prefix={<SearchOutlined className="text-gray-400" />}
+            value={templateSearch}
+            onChange={(e) => setTemplateSearch(e.target.value)}
+            allowClear
+            style={{ width: 220 }}
+          />
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={() => setTemplateRefreshSignal((n) => n + 1)}
+          />
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => setOpenCreateSignal((n) => n + 1)}
+          >
+            Create Template
+          </Button>
+        </Space>
+      );
     }
-  };
-
-  const loadRoles = async () => {
-    try {
-      const response = await fetchRole({ limit: 100, page: 1 });
-      let rolesData = [];
-      if (response.results) {
-        rolesData = response.results;
-      } else if (response.data) {
-        rolesData = response.data;
-      } else if (Array.isArray(response)) {
-        rolesData = response;
-      }
-      setRoles(rolesData);
-    } catch (error) {
-      message.error('Failed to load roles');
+    if (activeTab === "assignments") {
+      return (
+        <Button
+          icon={<ReloadOutlined />}
+          onClick={() => setAssignmentRefreshSignal((n) => n + 1)}
+        >
+          Refresh
+        </Button>
+      );
     }
+    return null;
   };
-
-  const handleSave = async (values: MailSettingsFormData) => {
-    try {
-      setSaving(true);
-      await updateMailSettings(values);
-      message.success('Mail settings updated successfully');
-      setSettings(values);
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to update mail settings');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <Spin size="large" />
-      </div>
-    );
-  }
 
   return (
-    <div className="p-6">
-      <div className="mb-4">
-        <Button 
-          icon={<ArrowLeftOutlined />} 
-          onClick={() => navigate('/settings')}
-        >
-          Back to Settings
-        </Button>
+    <div className="pb-16 sm:pb-0 px-2 sm:px-0">
+      <div className="flex items-center gap-2 mb-3">
+        <Tooltip title="Back to Settings">
+          <Button
+            type="text"
+            size="small"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => navigate("/settings")}
+            className="text-gray-600 hover:text-gray-900"
+          />
+        </Tooltip>
+        <h1 className="text-base font-semibold text-gray-900 m-0">
+          Mail &amp; Report Settings
+        </h1>
       </div>
 
-      <Card>
-        <div className="mb-6">
-          <Title level={3}>
-            <MailOutlined className="mr-2" style={{ color: '#1677ff' }} />
-            Mail Settings - Attendance Reminders
-          </Title>
-          <Paragraph className="text-gray-600">
-            Configure automated email reminders for attendance clock-in and clock-out.
-          </Paragraph>
-        </div>
-
-        <Form
-          form={form}
-          layout="vertical"
-          onFinish={handleSave}
-          initialValues={settings || undefined}
-        >
-          <Card className="mb-4 bg-blue-50 border-blue-200">
-            <Form.Item
-              name="enabled"
-              label="Master Control"
-              valuePropName="checked"
-              extra="Enable or disable all attendance email reminders"
-            >
-              <Switch
-                checkedChildren="Enabled"
-                unCheckedChildren="Disabled"
-              />
-            </Form.Item>
-          </Card>
-
-          <Card className="mb-4">
-            <Title level={5}>Clock-In Reminders</Title>
-            <Form.Item
-              name="clockInRemindersEnabled"
-              label="Send reminders for late clock-ins"
-              valuePropName="checked"
-              extra="Users will receive an email if they haven't clocked in after the grace period"
-            >
-              <Switch
-                checkedChildren="Enabled"
-                unCheckedChildren="Disabled"
-              />
-            </Form.Item>
-          </Card>
-
-          <Card className="mb-4">
-            <Title level={5}>Clock-Out Reminders</Title>
-            <Form.Item
-              name="clockOutRemindersEnabled"
-              label="Send reminders for late clock-outs"
-              valuePropName="checked"
-              extra="Users will receive an email if they haven't clocked out after the grace period"
-            >
-              <Switch
-                checkedChildren="Enabled"
-                unCheckedChildren="Disabled"
-              />
-            </Form.Item>
-          </Card>
-
-          <Card className="mb-4">
-            <Title level={5}>Cron Schedule</Title>
-            <Form.Item
-              name="cronSchedule"
-              label="Cron expression for checking reminders"
-              rules={[
-                { required: true, message: 'Please enter cron schedule' },
-              ]}
-              extra="Example: */15 * * * * (every 15 minutes). Changes require server restart."
-            >
-              <Input
-                placeholder="*/15 * * * *"
-                style={{ width: '300px' }}
-              />
-            </Form.Item>
-
-            <div className="mt-2 p-3 bg-yellow-50 border border-yellow-200 rounded">
-              <p className="text-sm text-yellow-800 mb-1">
-                <strong>⚠️ Important:</strong>
-              </p>
-              <ul className="text-xs text-yellow-700 ml-4 space-y-1">
-                <li><strong>Server restart required</strong> for cron schedule changes to take effect</li>
-                <li>This is a NestJS limitation - cron jobs are registered at startup</li>
-                <li>After changing, ask your system administrator to restart the backend server</li>
-              </ul>
-              <p className="text-sm text-yellow-800 mt-2 mb-1">
-                <strong>Common Cron Patterns:</strong>
-              </p>
-              <ul className="text-xs text-yellow-700 ml-4 space-y-1">
-                <li><code>* * * * *</code> - Every minute</li>
-                <li><code>*/5 * * * *</code> - Every 5 minutes</li>
-                <li><code>*/15 * * * *</code> - Every 15 minutes (recommended)</li>
-                <li><code>*/30 * * * *</code> - Every 30 minutes</li>
-                <li><code>0 * * * *</code> - Every hour</li>
-                <li><code>0 9,17 * * *</code> - At 9 AM and 5 PM only</li>
-              </ul>
-            </div>
-          </Card>
-
-          <Card className="mb-4">
-            <Title level={5}>Grace Period</Title>
-            <Form.Item
-              name="gracePeriodMinutes"
-              label="Minutes after expected time"
-              rules={[
-                { required: true, message: 'Please enter grace period' },
-                { type: 'number', min: 1, max: 480, message: 'Must be between 1 and 480 minutes' }
-              ]}
-              extra="Users receive reminders this many minutes after their scheduled clock-in/out time"
-            >
-              <InputNumber
-                min={1}
-                max={480}
-                style={{ width: '200px' }}
-                addonAfter="minutes"
-              />
-            </Form.Item>
-          </Card>
-
-          <Card className="mb-4">
-            <Title level={5}>Excluded Roles</Title>
-            <Form.Item
-              name="excludedRoles"
-              label="Users with these roles won't receive reminders"
-              extra="Select roles that should be excluded from attendance reminder emails"
-            >
-              <Select
-                mode="multiple"
-                placeholder="Select roles to exclude"
-                style={{ width: '100%' }}
-                allowClear
-                loading={roles.length === 0}
-                showSearch
-                filterOption={(input, option) =>
-                  (option?.children?.toString().toLowerCase() ?? '').includes(input.toLowerCase())
-                }
-              >
-                {roles.map((role) => (
-                  <Option key={role.name} value={role.name}>
-                    {role.displayName || role.name}
-                  </Option>
-                ))}
-              </Select>
-            </Form.Item>
-          </Card>
-
-          <div className="mt-6 p-4 bg-blue-50 border border-blue-100 rounded">
-            <Paragraph className="mb-2">
-              <strong>ℹ️ Important Notes:</strong>
-            </Paragraph>
-            <ul className="list-disc ml-6 text-sm text-gray-700">
-              <li>Cron schedule changes require server restart to take effect</li>
-              <li>Other changes take effect within next cron job run</li>
-              <li>Each user receives maximum 1 reminder email per day for clock-in and clock-out</li>
-              <li>Reminders are only sent on working days (not on holidays or leaves)</li>
-              <li>Excluded roles will never receive reminder emails regardless of other settings</li>
-            </ul>
-          </div>
-
-          <Form.Item className="mt-6">
-            <Button
-              type="primary"
-              htmlType="submit"
-              icon={<SaveOutlined />}
-              loading={saving}
-              size="large"
-            >
-              Save Settings
-            </Button>
-          </Form.Item>
-        </Form>
+      <Card styles={{ body: { padding: 16 } }} className="shadow-xs border-slate-200">
+        <Tabs
+          activeKey={activeTab}
+          onChange={setActiveTab}
+          tabBarExtraContent={renderTabExtra()}
+          items={[
+            {
+              key: "templates",
+              label: (
+                <span>
+                  <FileTextOutlined className="mr-1.5" />
+                  Email Templates
+                </span>
+              ),
+              children: (
+                <EmailTemplatesTab
+                  searchText={templateSearch}
+                  refreshSignal={templateRefreshSignal}
+                  openCreateSignal={openCreateSignal}
+                  onTemplatesChanged={() => setAssignmentRefreshSignal((n) => n + 1)}
+                />
+              ),
+            },
+            {
+              key: "assignments",
+              label: (
+                <span>
+                  <LinkOutlined className="mr-1.5" />
+                  Template Assignments
+                </span>
+              ),
+              children: <TemplateAssignmentsTab refreshSignal={assignmentRefreshSignal} />,
+            },
+            {
+              key: "attendance",
+              label: (
+                <span>
+                  <ClockCircleOutlined className="mr-1.5" />
+                  Attendance Reminders
+                </span>
+              ),
+              children: <AttendanceRemindersTab roles={roles} />,
+            },
+            {
+              key: "daily-report",
+              label: (
+                <span>
+                  <BarChartOutlined className="mr-1.5" />
+                  Daily Admin Report
+                </span>
+              ),
+              children: <DailyReportTab roles={roles} />,
+            },
+          ]}
+        />
       </Card>
     </div>
   );
