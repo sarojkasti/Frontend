@@ -104,6 +104,8 @@ import TrainingCategorySetting from "@/pages/Setting/TrainingCategorySetting";
 import TrainingPage from "@/pages/Training";
 import CourseDetailPage from "@/pages/Training/CourseDetail";
 import CoursePlayerPage from "@/pages/Training/CoursePlayer";
+import OcrPage from "@/pages/Ocr";
+import OcrBatchReviewPage from "@/pages/Ocr/BatchReview";
 import NotFound from "@/pages/NotFound";
 
 const Router = [
@@ -837,6 +839,14 @@ const Router = [
 {
   path: "/training/learn/:courseId",
   element: <CoursePlayerPage />,
+},
+{
+  path: "/ocr",
+  element: <OcrPage />,
+},
+{
+  path: "/ocr/batches/:batchId",
+  element: <OcrBatchReviewPage />,
 },
       {
         path: "*",
