@@ -165,9 +165,18 @@ export const ApiKeyManagerModal: React.FC<ApiKeyManagerModalProps> = ({
                       k.rpmCooldownUntil &&
                       new Date(k.rpmCooldownUntil).getTime() > Date.now();
                     const isRpd = k.rpdExhaustedDate === today;
+                    const quotas = k.modelQuotas || [];
+                    const totalRemaining = quotas.reduce(
+                      (sum, q) => sum + q.remainingToday,
+                      0
+                    );
+                    const totalLimit = quotas.reduce(
+                      (sum, q) => sum + q.rpdLimit,
+                      0
+                    );
 
                     return (
-                      <tr key={k.id} className="hover:bg-slate-50/70">
+                      <tr key={k.id} className="hover:bg-slate-50/70 align-top">
                         <td className="px-3 py-2.5">
                           <div className="font-medium text-slate-900">
                             {k.label}
@@ -177,11 +186,16 @@ export const ApiKeyManagerModal: React.FC<ApiKeyManagerModalProps> = ({
                               {k.ownerEmail}
                             </div>
                           )}
+                          {quotas.length > 0 && (
+                            <div className="mt-1 text-[10px] font-medium text-slate-600">
+                              {totalRemaining.toLocaleString()} / {totalLimit.toLocaleString()} RPD left today
+                            </div>
+                          )}
                         </td>
                         <td className="px-3 py-2.5 font-mono text-slate-600">
                           {k.maskedKey}
                         </td>
-                        <td className="px-3 py-2.5 space-y-1">
+                        <td className="px-3 py-2.5 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -194,7 +208,7 @@ export const ApiKeyManagerModal: React.FC<ApiKeyManagerModalProps> = ({
                             </span>
                             {inCooldown && (
                               <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                                60s Cooldown
+                                RPM Cooldown
                               </span>
                             )}
                             {isRpd && (
@@ -203,6 +217,32 @@ export const ApiKeyManagerModal: React.FC<ApiKeyManagerModalProps> = ({
                               </span>
                             )}
                           </div>
+                          {quotas.length > 0 && (
+                            <div className="flex flex-wrap gap-1 max-w-md">
+                              {quotas.map((q) => {
+                                const modelCooldown =
+                                  q.rpmCooldownUntil &&
+                                  new Date(q.rpmCooldownUntil).getTime() > Date.now();
+                                const badgeClass = q.rpdExhausted || q.remainingToday === 0
+                                  ? 'bg-red-50 text-red-700 border-red-200'
+                                  : modelCooldown
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200';
+                                return (
+                                  <span
+                                    key={q.id}
+                                    title={`${q.label} (${q.rpmLimit} RPM): ${q.usedToday} used, ${q.remainingToday} / ${q.rpdLimit} RPD left`}
+                                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-mono ${badgeClass}`}
+                                  >
+                                    <span>{q.id.replace('gemini-', '').replace('-preview', '')}</span>
+                                    <span className="font-semibold">
+                                      {q.remainingToday}/{q.rpdLimit}
+                                    </span>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
                           {k.lastError && (
                             <p
                               className="max-w-xs truncate text-[10px] text-red-600"

@@ -110,6 +110,17 @@ export interface OcrBatch {
   documents?: OcrDocument[];
 }
 
+export interface OcrModelQuotaStatus {
+  id: string;
+  label: string;
+  rpmLimit: number;
+  rpdLimit: number;
+  usedToday: number;
+  remainingToday: number;
+  rpdExhausted: boolean;
+  rpmCooldownUntil: string | null;
+}
+
 export interface OcrApiKey {
   id: string;
   label: string;
@@ -120,6 +131,7 @@ export interface OcrApiKey {
   rpdExhaustedDate?: string | null;
   totalRequests: number;
   lastError?: string | null;
+  modelQuotas?: OcrModelQuotaStatus[];
   createdAt: string;
   updatedAt: string;
 }
