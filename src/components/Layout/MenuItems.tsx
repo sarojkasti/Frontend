@@ -21,6 +21,7 @@ import {
   HistoryOutlined,
   PhoneOutlined,
   ReadOutlined,
+  ScanOutlined,
 } from "@ant-design/icons";
 import type { MenuProps } from "antd";
 import _ from "lodash";
@@ -283,6 +284,12 @@ export const MenuItems = (collapsed = false): MenuItem[] => {
       label: renderNavLabel("Training & LMS"),
       resource: "default",
       icon: React.createElement(ReadOutlined),
+    },
+    {
+      key: "/ocr",
+      label: renderNavLabel("OCR Bills"),
+      resource: "default",
+      icon: React.createElement(ScanOutlined),
     },
   ];
 

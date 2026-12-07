@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileSpreadsheet,
@@ -10,7 +10,8 @@ import {
   Eye,
   Loader2,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  ImagePlus
 } from 'lucide-react';
 import { useSession } from '@/context/SessionContext';
 import {
@@ -21,6 +22,8 @@ import {
 import { fetchOcrBatchById } from '@/service/ocr.service';
 import { UploadBatchModal } from '@/components/Ocr/UploadBatchModal';
 import { ApiKeyManagerModal } from '@/components/Ocr/ApiKeyManagerModal';
+import { AddPagesModal } from '@/components/Ocr/AddPagesModal';
+import { UserAvatarBadge } from '@/components/Ocr/UserAvatarBadge';
 import { exportBatchToBusyExcel } from '@/utils/busyExcelExport';
 import { handleApiError } from '@/utils/apiClient';
 
@@ -38,6 +41,10 @@ export default function OcrPage() {
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
+  const [addPagesTarget, setAddPagesTarget] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [toast, setToast] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -46,6 +53,20 @@ export default function OcrPage() {
   const { data: batches = [], isLoading } = useOcrBatches();
   const deleteBatch = useDeleteOcrBatch();
   const retryFailed = useRetryFailedOcrBatch();
+
+  const stats = useMemo(() => {
+    return batches.reduce(
+      (acc, b) => {
+        const c = b.counts;
+        acc.batches += 1;
+        acc.pages += c?.total || 0;
+        acc.needsReview += c?.needsReview || 0;
+        acc.verified += c?.verified || 0;
+        return acc;
+      },
+      { batches: 0, pages: 0, needsReview: 0, verified: 0 }
+    );
+  }, [batches]);
 
   const handleExportBusy = async (batchId: string) => {
     try {
@@ -101,6 +122,26 @@ export default function OcrPage() {
             <Plus className="h-4 w-4" />
             New OCR Batch
           </button>
+        </div>
+      </div>
+
+      {/* Summary Stats */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p className="text-[11px] font-medium text-slate-500">Total Batches</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{stats.batches}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p className="text-[11px] font-medium text-slate-500">Total Pages</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{stats.pages}</p>
+        </div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 shadow-sm">
+          <p className="text-[11px] font-medium text-amber-700">Needs Review</p>
+          <p className="mt-1 text-2xl font-bold text-amber-800">{stats.needsReview}</p>
+        </div>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-sm">
+          <p className="text-[11px] font-medium text-emerald-700">Verified Pages</p>
+          <p className="mt-1 text-2xl font-bold text-emerald-800">{stats.verified}</p>
         </div>
       </div>
 
@@ -162,6 +203,7 @@ export default function OcrPage() {
                 <tr>
                   <th className="px-4 py-3 text-left font-semibold">Client / Batch</th>
                   <th className="px-4 py-3 text-left font-semibold">PAN / VAT</th>
+                  <th className="px-4 py-3 text-left font-semibold">Created By</th>
                   <th className="px-4 py-3 text-left font-semibold">Status</th>
                   <th className="px-4 py-3 text-left font-semibold">Progress</th>
                   <th className="px-4 py-3 text-left font-semibold">Created</th>
@@ -195,6 +237,9 @@ export default function OcrPage() {
                         {b.panVatNo}
                       </td>
                       <td className="px-4 py-3">
+                        <UserAvatarBadge user={b.createdByUser} fallbackText="Staff" />
+                      </td>
+                      <td className="px-4 py-3">
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                             STATUS_BADGE[b.status] || 'bg-slate-100 text-slate-700'
@@ -206,7 +251,7 @@ export default function OcrPage() {
                           {b.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 min-w-[210px]">
+                      <td className="px-4 py-3 min-w-[200px]">
                         <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1">
                           <span>
                             {c.verified}/{c.total} Verified
@@ -243,6 +288,20 @@ export default function OcrPage() {
                           >
                             <Eye className="h-3.5 w-3.5" />
                             Review
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAddPagesTarget({
+                                id: b.id,
+                                title: b.title || b.companyName
+                              })
+                            }
+                            title="Add more images or PDF to this batch"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            <ImagePlus className="h-3.5 w-3.5 text-blue-600" />
+                            + Pages
                           </button>
                           {c.failed > 0 && (
                             <button
@@ -296,6 +355,13 @@ export default function OcrPage() {
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
         onSuccess={(batchId) => navigate(`/ocr/batches/${batchId}`)}
+      />
+
+      <AddPagesModal
+        open={Boolean(addPagesTarget)}
+        batchId={addPagesTarget?.id || ''}
+        batchTitle={addPagesTarget?.title || ''}
+        onClose={() => setAddPagesTarget(null)}
       />
 
       <ApiKeyManagerModal

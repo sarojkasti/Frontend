@@ -7,9 +7,12 @@ import {
   Loader2,
   RefreshCw,
   Save,
-  AlertCircle
+  AlertCircle,
+  ImagePlus,
+  Trash2
 } from 'lucide-react';
 import {
+  useDeleteOcrDocument,
   useOcrBatch,
   useRetryOcrDocument,
   useUpdateOcrDocument
@@ -23,6 +26,8 @@ import {
 import { DocumentViewer } from '@/components/Ocr/DocumentViewer';
 import { InvoiceReviewForm } from '@/components/Ocr/InvoiceReviewForm';
 import { BankStatementReviewForm } from '@/components/Ocr/BankStatementReviewForm';
+import { AddPagesModal } from '@/components/Ocr/AddPagesModal';
+import { UserAvatarBadge } from '@/components/Ocr/UserAvatarBadge';
 import {
   validateBankStatementMath,
   validateInvoiceMath
@@ -43,21 +48,44 @@ const EMPTY_BANK: OcrBankStatementData = {
   transactions: []
 };
 
+type DocFilter = 'ALL' | 'NEEDS_REVIEW' | 'VERIFIED' | 'MATH_ISSUES' | 'FAILED';
+
 export default function OcrBatchReviewPage() {
   const { batchId } = useParams<{ batchId: string }>();
   const navigate = useNavigate();
   const { data: batch, isLoading } = useOcrBatch(batchId);
   const updateDoc = useUpdateOcrDocument(batchId);
   const retryDoc = useRetryOcrDocument(batchId);
+  const deleteDoc = useDeleteOcrDocument(batchId);
 
-  const documents = useMemo(() => batch?.documents || [], [batch]);
+  const allDocuments = useMemo(() => batch?.documents || [], [batch]);
+  const [filter, setFilter] = useState<DocFilter>('ALL');
+  const [addPagesOpen, setAddPagesOpen] = useState(false);
+
+  const documents = useMemo(() => {
+    if (filter === 'ALL') return allDocuments;
+    if (filter === 'NEEDS_REVIEW') {
+      return allDocuments.filter((d) => d.status === 'NEEDS_REVIEW');
+    }
+    if (filter === 'VERIFIED') {
+      return allDocuments.filter((d) => d.status === 'VERIFIED');
+    }
+    if (filter === 'FAILED') {
+      return allDocuments.filter((d) => d.status === 'FAILED');
+    }
+    if (filter === 'MATH_ISSUES') {
+      return allDocuments.filter((d) => !d.mathValid && d.status !== 'QUEUED' && d.status !== 'PROCESSING');
+    }
+    return allDocuments;
+  }, [allDocuments, filter]);
+
   const [activeDocId, setActiveDocId] = useState<string>('');
   const [draftDocType, setDraftDocType] = useState<OcrDocType>('PURCHASE_INVOICE');
   const [draftJson, setDraftJson] = useState<Record<string, any>>(EMPTY_INVOICE);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    if (documents.length > 0 && !activeDocId) {
+    if (documents.length > 0 && !documents.some((d) => d.id === activeDocId)) {
       const firstReview =
         documents.find((d) => d.status === 'NEEDS_REVIEW') || documents[0];
       setActiveDocId(firstReview.id);
@@ -129,19 +157,38 @@ export default function OcrBatchReviewPage() {
     [activeDoc, draftDocType, draftJson, computeMathValid, updateDoc, documents]
   );
 
-  // Keyboard shortcuts: Ctrl+Enter -> Verify & Next; Alt+Left/Right -> Prev/Next page
+  // Keyboard shortcuts:
+  // - Ctrl+Enter: Verify & Next
+  // - Ctrl+S: Save Draft
+  // - ArrowLeft / ArrowRight (when not typing in an input) OR Alt+ArrowLeft / Alt+ArrowRight: Switch Page
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditingField =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
+
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         handleSave(true);
-      } else if (e.altKey && e.key === 'ArrowRight') {
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        handleSave(false);
+      } else if (
+        (e.altKey && e.key === 'ArrowRight') ||
+        (!isEditingField && e.key === 'ArrowRight')
+      ) {
         e.preventDefault();
         const idx = documents.findIndex((d) => d.id === activeDoc?.id);
         if (idx >= 0 && idx < documents.length - 1) {
           setActiveDocId(documents[idx + 1].id);
         }
-      } else if (e.altKey && e.key === 'ArrowLeft') {
+      } else if (
+        (e.altKey && e.key === 'ArrowLeft') ||
+        (!isEditingField && e.key === 'ArrowLeft')
+      ) {
         e.preventDefault();
         const idx = documents.findIndex((d) => d.id === activeDoc?.id);
         if (idx > 0) {
@@ -162,7 +209,7 @@ export default function OcrBatchReviewPage() {
     );
   }
 
-  const verifiedCount = documents.filter((d) => d.status === 'VERIFIED').length;
+  const verifiedCount = allDocuments.filter((d) => d.status === 'VERIFIED').length;
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-100">
@@ -178,22 +225,67 @@ export default function OcrBatchReviewPage() {
             Batches
           </button>
           <div>
-            <h1 className="text-sm font-bold text-slate-900">
-              {batch.title || batch.companyName}
-            </h1>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-sm font-bold text-slate-900">
+                {batch.title || batch.companyName}
+              </h1>
+              {batch.createdByUser && (
+                <UserAvatarBadge
+                  user={batch.createdByUser}
+                  size="xs"
+                  prefix="Created by"
+                />
+              )}
+            </div>
             <p className="text-[11px] text-slate-500">
               Client: {batch.companyName} • PAN: {batch.panVatNo} •{' '}
-              {verifiedCount}/{documents.length} Verified
+              {verifiedCount}/{allDocuments.length} Verified
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Filter Pills */}
+          <div className="hidden md:flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
+            {(
+              [
+                ['ALL', 'All'],
+                ['NEEDS_REVIEW', 'Review'],
+                ['MATH_ISSUES', 'Math Issues'],
+                ['VERIFIED', 'Verified'],
+                ['FAILED', 'Failed']
+              ] as [DocFilter, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                className={`rounded-md px-2 py-1 font-medium transition ${
+                  filter === key
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           {feedback && (
-            <span className="text-xs font-medium text-blue-700 mr-2">
+            <span className="text-xs font-medium text-blue-700 mr-1">
               {feedback}
             </span>
           )}
+
+          <button
+            type="button"
+            onClick={() => setAddPagesOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+          >
+            <ImagePlus className="h-3.5 w-3.5" />
+            + Add Images / PDF
+          </button>
+
           <button
             type="button"
             disabled={verifiedCount === 0}
@@ -229,7 +321,7 @@ export default function OcrBatchReviewPage() {
           {activeDoc ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold text-slate-800">
                     Page #{activeDoc.pageNumber}
                   </span>
@@ -249,9 +341,25 @@ export default function OcrBatchReviewPage() {
                       {activeDoc.modelUsed}
                     </span>
                   )}
+                  {activeDoc.status === 'VERIFIED' && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                      {activeDoc.verifiedByUser ? (
+                        <UserAvatarBadge
+                          user={activeDoc.verifiedByUser}
+                          size="xs"
+                          prefix="Verified by"
+                        />
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                          <span>Verified</span>
+                        </>
+                      )}
+                    </span>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     disabled={retryDoc.isPending}
@@ -260,6 +368,19 @@ export default function OcrBatchReviewPage() {
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     Re-run AI
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleteDoc.isPending}
+                    onClick={() => {
+                      if (window.confirm(`Delete Page #${activeDoc.pageNumber}?`)) {
+                        deleteDoc.mutate(activeDoc.id);
+                      }
+                    }}
+                    title="Delete this page"
+                    className="rounded-md border border-slate-300 bg-white p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
@@ -309,8 +430,9 @@ export default function OcrBatchReviewPage() {
               {/* Footer Action Bar */}
               <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-2.5">
                 <span className="text-[11px] text-slate-500">
-                  Shortcut: <kbd className="rounded border px-1 py-0.5 bg-white">Ctrl+Enter</kbd> Save & Verify Next •{' '}
-                  <kbd className="rounded border px-1 py-0.5 bg-white">Alt+←/→</kbd> Switch Page
+                  <kbd className="rounded border px-1 py-0.5 bg-white">←/→</kbd> Page •{' '}
+                  <kbd className="rounded border px-1 py-0.5 bg-white">Ctrl+S</kbd> Save •{' '}
+                  <kbd className="rounded border px-1 py-0.5 bg-white">Ctrl+Enter</kbd> Verify & Next
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -335,12 +457,33 @@ export default function OcrBatchReviewPage() {
               </div>
             </>
           ) : (
-            <div className="flex flex-1 items-center justify-center text-sm text-slate-500">
-              No documents in this batch.
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-slate-500 p-6">
+              <p>
+                {allDocuments.length === 0
+                  ? 'This batch has no pages yet.'
+                  : 'No pages match the selected filter.'}
+              </p>
+              {allDocuments.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => setAddPagesOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                >
+                  <ImagePlus className="h-4 w-4" />
+                  Add Images / PDF
+                </button>
+              )}
             </div>
           )}
         </div>
       </div>
+
+      <AddPagesModal
+        open={addPagesOpen}
+        batchId={batch.id}
+        batchTitle={batch.title || batch.companyName}
+        onClose={() => setAddPagesOpen(false)}
+      />
     </div>
   );
 }

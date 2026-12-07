@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   FileText,
@@ -99,19 +100,17 @@ export const UploadBatchModal: React.FC<UploadBatchModalProps> = ({
       setErrorMsg('Company Name and PAN/VAT No are required.');
       return;
     }
-    if (selectedFiles.length === 0) {
-      setErrorMsg('Please add at least one PDF or image file.');
-      return;
+    if (selectedFiles.length > 0) {
+      // optional upfront upload
     }
 
     try {
-      setStage('splitting');
-      const jpegPages = await prepareFilesForOcr(selectedFiles, (prog) => {
-        setSplitProgress(prog);
-      });
-
-      if (jpegPages.length === 0) {
-        throw new Error('No valid pages were extracted from selected files.');
+      let jpegPages: File[] = [];
+      if (selectedFiles.length > 0) {
+        setStage('splitting');
+        jpegPages = await prepareFilesForOcr(selectedFiles, (prog) => {
+          setSplitProgress(prog);
+        });
       }
 
       setStage('uploading');
@@ -122,10 +121,12 @@ export const UploadBatchModal: React.FC<UploadBatchModalProps> = ({
         panVatNo: panVatNo.trim()
       });
 
-      await uploadDocsMutation.mutateAsync({
-        batchId: batch.id,
-        files: jpegPages
-      });
+      if (jpegPages.length > 0) {
+        await uploadDocsMutation.mutateAsync({
+          batchId: batch.id,
+          files: jpegPages
+        });
+      }
 
       setStage('idle');
       setSplitProgress(null);
@@ -138,7 +139,7 @@ export const UploadBatchModal: React.FC<UploadBatchModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
       <div className="w-full max-w-2xl rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
@@ -328,15 +329,16 @@ export const UploadBatchModal: React.FC<UploadBatchModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={stage !== 'idle' || selectedFiles.length === 0}
+              disabled={stage !== 'idle'}
               className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             >
               {stage !== 'idle' && <Loader2 className="h-4 w-4 animate-spin" />}
-              Create Batch & Start OCR
+              {selectedFiles.length > 0 ? 'Create Batch & Start OCR' : 'Create Batch Folder'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

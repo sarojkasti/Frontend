@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Key, Plus, RefreshCw, Trash2, X, Loader2 } from 'lucide-react';
 import {
   useCreateOcrApiKey,
@@ -48,7 +49,7 @@ export const ApiKeyManagerModal: React.FC<ApiKeyManagerModalProps> = ({
 
   const today = new Date().toISOString().slice(0, 10);
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
       <div className="w-full max-w-3xl rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
@@ -303,6 +304,7 @@ export const ApiKeyManagerModal: React.FC<ApiKeyManagerModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

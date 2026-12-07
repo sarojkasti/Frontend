@@ -32,6 +32,7 @@ export const useOcrBatches = () => {
     if (!socket) return;
     const onOcrUpdate = () => {
       qc.invalidateQueries({ queryKey: OCR_KEYS.batches });
+      qc.invalidateQueries({ queryKey: OCR_KEYS.apiKeys });
     };
     socket.on('ocr:update', onOcrUpdate);
     return () => {

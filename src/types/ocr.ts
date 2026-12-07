@@ -68,6 +68,12 @@ export interface OcrBankStatementData {
   transactions: OcrBankTransaction[];
 }
 
+export interface OcrUserSummary {
+  id: string;
+  name: string;
+  avatar?: string | null;
+}
+
 export interface OcrDocument {
   id: string;
   batchId: string;
@@ -83,6 +89,9 @@ export interface OcrDocument {
   errorMessage?: string | null;
   processedByKeyId?: string | null;
   modelUsed?: string | null;
+  verifiedBy?: string | null;
+  verifiedAt?: string | null;
+  verifiedByUser?: OcrUserSummary | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -104,6 +113,8 @@ export interface OcrBatch {
   companyName: string;
   panVatNo: string;
   status: OcrBatchStatus;
+  createdBy?: string | null;
+  createdByUser?: OcrUserSummary | null;
   createdAt: string;
   updatedAt: string;
   counts?: OcrBatchCounts;
