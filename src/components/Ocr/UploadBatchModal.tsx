@@ -139,7 +139,7 @@ export const UploadBatchModal: React.FC<UploadBatchModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
       <div className="w-full max-w-2xl rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
@@ -203,7 +203,7 @@ export const UploadBatchModal: React.FC<UploadBatchModalProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                Client PAN / VAT No * (auto-detects Purchase vs Sales)
+                Client PAN / VAT No *
               </label>
               <input
                 type="text"
@@ -213,6 +213,9 @@ export const UploadBatchModal: React.FC<UploadBatchModalProps> = ({
                 placeholder="9-digit PAN (e.g. 601234567)"
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
+              <p className="mt-1 text-[11px] text-slate-400">
+                Auto-detects Purchase vs Sales invoices
+              </p>
             </div>
 
             <div className="sm:col-span-2">
