@@ -1,5 +1,5 @@
 import React from "react";
-import { Card, Col, Row, Typography } from "antd";
+import { Card, Col, Row, Tag, Typography } from "antd";
 import { useNavigate } from "react-router-dom";
 import {
   SafetyCertificateOutlined,
@@ -18,7 +18,9 @@ import {
   ControlOutlined,
   PhoneOutlined,
   ReadOutlined,
+  ApiOutlined,
 } from "@ant-design/icons";
+import { useSession } from "@/context/SessionContext";
 
 const { Title, Paragraph } = Typography;
 
@@ -28,6 +30,7 @@ interface SettingItem {
   description: string;
   path?: string;
   icon: React.ReactNode;
+  superAdminOnly?: boolean;
 }
 
 const SETTING_ITEMS: SettingItem[] = [
@@ -137,6 +140,15 @@ const SETTING_ITEMS: SettingItem[] = [
     icon: <ReadOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
   },
   {
+    key: "mcp-server",
+    title: "MCP Server & AI Access",
+    description:
+      "Super Admin only: manage API keys, OAuth 2.1 clients, scopes, and full AI audit logs for MCP connections.",
+    path: "/mcp-settings",
+    icon: <ApiOutlined style={{ fontSize: 20, color: "#0c66e4" }} />,
+    superAdminOnly: true,
+  },
+  {
     key: "general",
     title: "General Settings",
     description: "Advanced portal preferences, theme configurations, attachments limits, and approval workflows.",
@@ -152,6 +164,12 @@ const SETTING_ITEMS: SettingItem[] = [
 
 const Setting: React.FC = () => {
   const navigate = useNavigate();
+  const { permissionChecker } = useSession();
+  const isStrictSuperAdmin = permissionChecker?.isStrictSuperAdmin?.() ?? false;
+
+  const visibleItems = SETTING_ITEMS.filter(
+    (item) => !item.superAdminOnly || isStrictSuperAdmin
+  );
 
   return (
     <div className="p-6 w-full">
@@ -165,12 +183,21 @@ const Setting: React.FC = () => {
       </div>
 
       <Row gutter={[16, 16]}>
-        {SETTING_ITEMS.map((item) => {
+        {visibleItems.map((item) => {
           const isClickable = Boolean(item.path);
           return (
             <Col key={item.key} xs={24} sm={12} md={8} lg={6}>
               <Card
-                className={`h-full transition-all duration-200 ${
+                role={isClickable ? "button" : undefined}
+                tabIndex={isClickable ? 0 : undefined}
+                aria-label={isClickable ? `Open ${item.title}` : item.title}
+                onKeyDown={(e) => {
+                  if (isClickable && item.path && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    navigate(item.path);
+                  }
+                }}
+                className={`h-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                   isClickable ? "hover:border-blue-400 hover:shadow-sm cursor-pointer" : "opacity-75"
                 }`}
                 onClick={() => {
@@ -186,20 +213,26 @@ const Setting: React.FC = () => {
                   height: "100%",
                 }}
               >
-                <div
-                  style={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: 8,
-                    background: "#f0f5ff",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginBottom: 14,
-                    flexShrink: 0,
-                  }}
-                >
-                  {item.icon}
+                <div className="flex items-start justify-between mb-3">
+                  <div
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 8,
+                      background: "#f0f5ff",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {item.icon}
+                  </div>
+                  {item.superAdminOnly && (
+                    <Tag color="blue" style={{ margin: 0 }}>
+                      Super Admin
+                    </Tag>
+                  )}
                 </div>
                 <Title level={4} style={{ fontSize: 16, marginBottom: 8, color: "#1f2937" }}>
                   {item.title}

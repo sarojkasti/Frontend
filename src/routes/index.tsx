@@ -21,6 +21,7 @@ import CustomerSetting from "@/pages/Setting/CustomerSetting";
 import DepartmentSetting from "@/pages/Setting/DepartmentSetting";
 import WorkingYearSetting from "@/pages/Setting/WorkingYearSetting";
 import MailSettings from "@/pages/Setting/MailSettings";
+import McpSettings from "@/pages/Setting/McpSettings";
 import NotificationSetting from "@/pages/Setting/NotificationSetting";
 import NotificationRedirect from "@/pages/Notifications/NotificationRedirect";
 import ClientReportDocumentTypeSetting from "@/pages/Setting/ClientReportDocumentTypeSetting";
@@ -65,6 +66,7 @@ import User from "../pages/User";
 import PrivateRoute from "./PrivateRoute";
 import ProtectedRoute from "./ProtectedRoute";
 import AdminRoute from "./AdminRoute";
+import SuperAdminRoute from "./SuperAdminRoute";
 import ClientPrivateRoute from "./ClientPrivateRoute";
 import EditWorklog from "@/pages/Worklog/edit";
 import Perimssion from "@/pages/Permission";
@@ -557,6 +559,10 @@ const Router = [
       {
         path: "/notifications",
         element: <NotificationRedirect />,
+      },
+      {
+        path: "/mcp-settings",
+        element: <SuperAdminRoute component={<McpSettings />} />,
       },
       {
         path: "/mail-settings",

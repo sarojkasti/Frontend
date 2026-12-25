@@ -1,7 +1,7 @@
 export const antTheme = {
   token: {
     fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-    colorPrimary: "#1890ff",
+    colorPrimary: "#0c66e4",
     colorTextTitle: "#111827",
     colorText: "#1f2937",
     colorTextSecondary: "#374151",

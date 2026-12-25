@@ -1,6 +1,7 @@
 import { useSession } from "@/context/SessionContext";
-import { Spin } from "antd";
+import { Button, Result, Spin } from "antd";
 import React from "react";
+import { useNavigate } from "react-router-dom";
 
 interface ProtectedRouteProps {
   component: React.ReactNode;
@@ -19,10 +20,31 @@ const BASELINE_GET_RESOURCES = new Set([
   "leave",
   "projects",
   "tasks",
-  "worklogs"
+  "worklogs",
 ]);
 
-const ProtectedRoute = ({ component, method = "get", resource, path }: ProtectedRouteProps) => {
+const ForbiddenFallback: React.FC = () => {
+  const navigate = useNavigate();
+  return (
+    <Result
+      status="403"
+      title="403"
+      subTitle="You don't have permission to access this resource."
+      extra={
+        <Button type="primary" onClick={() => navigate("/")}>
+          Back Home
+        </Button>
+      }
+    />
+  );
+};
+
+const ProtectedRoute = ({
+  component,
+  method = "get",
+  resource,
+  path,
+}: ProtectedRouteProps) => {
   const { isProfilePending, permissionChecker } = useSession();
 
   if (isProfilePending) {
@@ -41,18 +63,23 @@ const ProtectedRoute = ({ component, method = "get", resource, path }: Protected
   // 2. Specific route path permission check
   if (path) {
     const hasAccess = permissionChecker.hasPermission(method, path);
-    return <>{hasAccess ? component : <div>You don't have access to this resource</div>}</>;
+    return <>{hasAccess ? component : <ForbiddenFallback />}</>;
   }
 
   // 3. Baseline self-service resources accessible to all authenticated users
-  if (resource === "default" || (method.toLowerCase() === "get" && resource && BASELINE_GET_RESOURCES.has(resource.toLowerCase()))) {
+  if (
+    resource === "default" ||
+    (method.toLowerCase() === "get" &&
+      resource &&
+      BASELINE_GET_RESOURCES.has(resource.toLowerCase()))
+  ) {
     return <>{component}</>;
   }
 
   // 4. Resource-level check for privileged / management modules
   if (resource) {
     const hasAccess = permissionChecker.hasResourceAccess(resource, method);
-    return <>{hasAccess ? component : <div>You don't have access to this resource</div>}</>;
+    return <>{hasAccess ? component : <ForbiddenFallback />}</>;
   }
 
   return <>{component}</>;

@@ -50,7 +50,7 @@ export const clearAuth = (): void => {
   // Clear client-accessible cookies across all common domains and paths
   const cookiesToClear = ['ExpiresIn', 'AccessToken', 'Authentication', 'Refresh'];
   const host = typeof window !== 'undefined' ? window.location.hostname : '';
-  const domains = ['', host, `.${host}`, 'localhost', '.sarojkasti.com.np', 'backend.sarojkasti.com.np'];
+  const domains = ['', host, host ? `.${host}` : '', 'localhost'].filter(Boolean);
   const paths = ['/', ''];
 
   cookiesToClear.forEach((cookieName) => {

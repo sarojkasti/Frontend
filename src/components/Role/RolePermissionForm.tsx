@@ -8,7 +8,7 @@ import { SearchOutlined, SaveOutlined, InfoCircleOutlined } from "@ant-design/ic
 const { Search } = Input;
 const { Panel } = Collapse;
 
-const PAGE_SIZE = 500; // Increased to get more permissions
+const PAGE_SIZE = 1000; // Must exceed total backend routes (512+) to prevent permission truncation
 
 interface RolePermissionFormProps {
   id: string;

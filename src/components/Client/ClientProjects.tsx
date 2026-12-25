@@ -84,7 +84,7 @@ const ClientProjects: React.FC<ClientProjectsProps> = ({ clientId }) => {
 
   const { data: natureOfWorks = [] } = useQuery({
     queryKey: ['nature-of-works-dropdown'],
-    queryFn: fetchNatureOfWorks,
+    queryFn: () => fetchNatureOfWorks(),
     staleTime: 60 * 1000,
   });
 

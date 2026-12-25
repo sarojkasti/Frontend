@@ -13,6 +13,20 @@ export class PermissionChecker {
   }
 
   /**
+   * STRICT check for canonical superuser role ONLY.
+   * Explicitly excludes 'administrator', 'admin', and permission-based fallbacks.
+   * Used to gate MCP Server settings and key/OAuth client creation.
+   */
+  isStrictSuperAdmin(): boolean {
+    return (
+      this.roleName === 'superuser' ||
+      this.roleName === 'super_user' ||
+      this.roleName === 'superadmin' ||
+      this.roleName === 'super admin'
+    );
+  }
+
+  /**
    * Check if the current user has superuser or administrator privileges
    */
   isSuperAdmin(): boolean {

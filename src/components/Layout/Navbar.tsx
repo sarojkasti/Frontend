@@ -91,6 +91,7 @@ const Navbar = ({
         )}
         <Button
           type="text"
+          aria-label={collapsed ? "Expand navigation menu" : "Collapse navigation menu"}
           icon={isMobile ? <MenuUnfoldOutlined /> : collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
           onClick={() => setCollapsed(!collapsed)}
           style={{
@@ -111,41 +112,46 @@ const Navbar = ({
         <Clock />
         <WorkingYearSelector size={isMobile ? "small" : "middle"} />
         {/* Worklog shortcut icon for desktop only */}
-        <FileDoneOutlined
-          style={{ fontSize: "20px" }}
-          className="cursor-pointer hidden sm:inline-flex"
-          onClick={() => {
-            navigate("/worklogs/new");
-          }}
-        />
+        <button
+          type="button"
+          aria-label="Log work"
+          onClick={() => navigate("/worklogs/new")}
+          className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-full hover:bg-gray-100 transition-colors cursor-pointer bg-transparent border-0 text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        >
+          <FileDoneOutlined style={{ fontSize: "20px" }} />
+        </button>
         {/* Notification icon */}
         <div className="flex items-center justify-center mr-1 sm:mr-0">
-          <Badge
-            count={(() => {
-              const unread = Array.isArray(notification)
-                ? notification.filter((n: any) => !n.isRead)
-                : [];
-              return unread.length > 9 ? "9+" : unread.length;
-            })()}
+          <button
+            type="button"
+            aria-label="Open notifications"
             onClick={showDrawer}
-            className="cursor-pointer"
+            className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-gray-100 transition-colors cursor-pointer bg-transparent border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
-            <span className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-gray-100 transition-colors">
+            <Badge
+              count={(() => {
+                const unread = Array.isArray(notification)
+                  ? notification.filter((n: any) => !n.isRead)
+                  : [];
+                return unread.length > 9 ? "9+" : unread.length;
+              })()}
+            >
               <BellOutlined style={{ fontSize: "20px" }} />
-            </span>
-          </Badge>
+            </Badge>
+          </button>
         </div>
         {/* Setting icon - visible only to Admin and Super User */}
         {canAccessSettings && (
-          <span
-            className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-gray-100 transition-colors cursor-pointer text-gray-600 hover:text-blue-600"
+          <button
+            type="button"
+            className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-gray-100 transition-colors cursor-pointer bg-transparent border-0 text-gray-600 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             onClick={() => {
               navigate("/settings");
             }}
             aria-label="Settings"
           >
             <SettingOutlined style={{ fontSize: "20px" }} />
-          </span>
+          </button>
         )}
 
         <Drawer

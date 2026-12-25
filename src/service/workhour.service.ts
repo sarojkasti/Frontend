@@ -30,7 +30,7 @@ export const deleteWorkhour = async (id: string) => {
 	return response.data;
 };
 
-export const resolveWorkhour = async (roleId: string) => {
-	const response = await axios.get(`${backendURI}/workhour/resolve/${roleId}`);
+export const resolveWorkhour = async (userId: string) => {
+	const response = await axios.get(`${backendURI}/workhour/resolve/${userId}`);
 	return response.data;
 };
