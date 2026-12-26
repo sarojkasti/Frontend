@@ -38,6 +38,8 @@ import {
 } from "@ant-design/icons";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import UserActivityStatus from "@/components/UserActivityStatus";
+import UserPermissionOverridePanel from "@/components/User/UserPermissionOverridePanel";
+import { useSession } from "@/context/SessionContext";
 import useIsMobile from "@/hooks/useIsMobile";
 import dayjs from "dayjs";
 
@@ -47,6 +49,7 @@ const UserDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { isMobile } = useIsMobile();
+  const { permissionChecker } = useSession();
   const { data: user, isLoading } = useUserDetails(id);
   const [activeTab, setActiveTab] = useState("1");
 
@@ -578,6 +581,25 @@ const UserDetails = () => {
                 </div>
               ),
             },
+            ...(permissionChecker.isSuperAdmin() ||
+            permissionChecker.hasResourceAccess("permission", "put") ||
+            permissionChecker.hasAttribute("roles-permissions", "canManageUserOverrides")
+              ? [
+                  {
+                    key: "6",
+                    label: (
+                      <span>
+                        <SafetyCertificateOutlined /> Permissions & Overrides
+                      </span>
+                    ),
+                    children: id ? (
+                      <div style={{ paddingTop: 12 }}>
+                        <UserPermissionOverridePanel userId={id} />
+                      </div>
+                    ) : null,
+                  },
+                ]
+              : []),
           ]}
         />
       </Card>

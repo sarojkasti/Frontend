@@ -8,17 +8,18 @@ const RolePermision = () => {
   const { id } = useParams();
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <PageTitle
         title="Assign Permissions to Role"
+        backUrl="/role"
         element={
-          <Button type="primary" onClick={() => navigate(-1)}>
-            Close
+          <Button onClick={() => navigate("/role")}>
+            Back to Roles
           </Button>
         }
       />
-      <RolePermissionForm id={id} />
-    </>
+      {id && <RolePermissionForm id={id} />}
+    </div>
   );
 };
 

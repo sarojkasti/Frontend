@@ -4,12 +4,44 @@ import { PERMISSIONS } from './constants';
 export class PermissionChecker {
   private permissions: PermissionObject[];
   private roleName: string;
+  private moduleAttributes: Record<string, Record<string, any>>;
 
-  constructor(permissions: any[] = [], roleName: string = '') {
+  constructor(
+    permissions: any[] = [],
+    roleName: string = '',
+    moduleAttributes: Record<string, Record<string, any>> = {}
+  ) {
     this.permissions = Array.isArray(permissions)
       ? permissions.filter((p) => p && typeof p === 'object')
       : [];
     this.roleName = (roleName || '').toLowerCase().trim();
+    this.moduleAttributes =
+      moduleAttributes && typeof moduleAttributes === 'object'
+        ? moduleAttributes
+        : {};
+  }
+
+  /**
+   * Partial attribute helpers (scope + per-module feature/field flags)
+   */
+  getModuleAttributes(moduleKey: string): Record<string, any> {
+    return this.moduleAttributes[moduleKey] || {};
+  }
+
+  getScope(moduleKey: string): 'own' | 'assigned' | 'team' | 'all' {
+    if (this.isStrictSuperAdmin()) return 'all';
+    const scope = this.moduleAttributes[moduleKey]?.scope;
+    if (scope === 'own' || scope === 'assigned' || scope === 'team' || scope === 'all') {
+      return scope;
+    }
+    return this.isSuperAdmin() ? 'all' : 'assigned';
+  }
+
+  hasAttribute(moduleKey: string, attrKey: string): boolean {
+    if (this.isStrictSuperAdmin()) return true;
+    const val = this.moduleAttributes[moduleKey]?.[attrKey];
+    if (typeof val === 'boolean') return val;
+    return false;
   }
 
   /**

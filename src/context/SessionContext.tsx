@@ -16,6 +16,9 @@ type Profile = {
   email?: string;
   avatar?: string | null;
   name?: string;
+  effectivePermissions?: PermissionObject[];
+  effectiveAttributes?: Record<string, Record<string, any>>;
+  permissionOverrides?: Array<{ permissionId: string; effect: 'allow' | 'deny' }>;
 };
 
 type SessionContextType = {
@@ -147,11 +150,15 @@ export const SessionProvider = ({
   };
 
   // Memoize permission checker for high performance access control across the entire frontend
-  const permissionChecker = useMemo(() => {
-    const perms = profile?.role?.permission || [];
-    const roleName = profile?.role?.name || '';
-    return new PermissionChecker(perms, roleName);
+  const effectivePermissions = useMemo(() => {
+    return profile?.effectivePermissions ?? profile?.role?.permission ?? [];
   }, [profile]);
+
+  const permissionChecker = useMemo(() => {
+    const roleName = profile?.role?.name || '';
+    const attrs = profile?.effectiveAttributes || {};
+    return new PermissionChecker(effectivePermissions, roleName, attrs);
+  }, [effectivePermissions, profile]);
 
   return (
     <SessionContext.Provider
@@ -160,7 +167,7 @@ export const SessionProvider = ({
         loading,
         profile,
         isProfilePending,
-        permissions: profile?.role?.permission || [],
+        permissions: effectivePermissions,
         permissionChecker,
         refreshAuth,
         logoutSession,
