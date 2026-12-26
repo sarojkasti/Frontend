@@ -1,608 +1,517 @@
-import React, { useState } from "react";
-import { useUserDetails } from "@/hooks/user/useUserDetails";
-import { 
-  Card, 
-  Row, 
-  Col, 
-  Avatar, 
-  Tag, 
-  Badge, 
-  Descriptions, 
-  Divider, 
-  Space, 
-  Button, 
-  Tabs, 
-  Progress, 
-  Tooltip, 
+import { useState } from 'react';
+import {
+  Avatar,
+  Breadcrumb,
+  Button,
+  Descriptions,
   Empty,
-  Typography,
-  Breadcrumb
-} from "antd";
-import { 
-  UserOutlined, 
-  CheckCircleOutlined, 
-  CloseCircleOutlined, 
-  HistoryOutlined, 
-  EditOutlined, 
+  Progress,
+  Spin,
+  Tabs,
+  Tooltip
+} from 'antd';
+import {
   ArrowLeftOutlined,
+  BarChartOutlined,
+  BookOutlined,
+  EditOutlined,
+  FileTextOutlined,
+  HistoryOutlined,
   MailOutlined,
   PhoneOutlined,
-  BankOutlined,
-  BookOutlined,
-  FileTextOutlined,
-  HomeOutlined,
   SafetyCertificateOutlined,
-  IdcardOutlined,
-  CalendarOutlined,
-  EnvironmentOutlined
-} from "@ant-design/icons";
-import { Link, useParams, useNavigate } from "react-router-dom";
-import UserActivityStatus from "@/components/UserActivityStatus";
-import UserPermissionOverridePanel from "@/components/User/UserPermissionOverridePanel";
-import { useSession } from "@/context/SessionContext";
-import useIsMobile from "@/hooks/useIsMobile";
-import dayjs from "dayjs";
-
-const { Title, Text } = Typography;
+  UserOutlined
+} from '@ant-design/icons';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import dayjs from 'dayjs';
+import { useUserDetails } from '@/hooks/user/useUserDetails';
+import { useSession } from '@/context/SessionContext';
+import UserActivityStatus from '@/components/UserActivityStatus';
+import UserPermissionOverridePanel from '@/components/user/UserPermissionOverridePanel';
+import UserSummaryReportPanel from '@/components/user/UserSummaryReportPanel';
 
 const UserDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isMobile } = useIsMobile();
-  const { permissionChecker } = useSession();
+  const { profile: currentProfile, permissionChecker } = useSession();
   const { data: user, isLoading } = useUserDetails(id);
-  const [activeTab, setActiveTab] = useState("1");
 
-  const lastActiveTime = user?.lastActiveAt ? new Date(user.lastActiveAt).getTime() : null;
+  const canViewReports =
+    permissionChecker.isSuperAdmin() ||
+    permissionChecker.hasRole('projectmanager', 'manager') ||
+    currentProfile?.id === id;
 
-  // Calculate overall profile completeness
-  const calculateProfileCompleteness = () => {
-    if (!user) return 0;
-    
-    const sections = [
-      !!user.profile,
-      !!user.bank_detail?.length,
-      !!user.education_detail?.length,
-      !!user.trainning_detail?.length,
-      !!user.contract_detail?.length,
-      !!user.document?.length
-    ];
-    
-    const completedSections = sections.filter(Boolean).length;
-    return Math.round((completedSections / sections.length) * 100);
-  };
+  const canManageOverrides =
+    permissionChecker.isSuperAdmin() ||
+    permissionChecker.hasResourceAccess('permission', 'put') ||
+    permissionChecker.hasAttribute('roles-permissions', 'canManageUserOverrides');
 
-  const completenessPercentage = calculateProfileCompleteness();
+  const [activeTab, setActiveTab] = useState<string>('');
+  const effectiveActiveTab = activeTab || (canViewReports ? 'summary' : 'profile');
 
   const getInitials = (name?: string) => {
-    if (!name) return "U";
+    if (!name) return 'U';
     return name
-      .split(" ")
+      .split(' ')
       .map((n) => n[0])
-      .join("")
+      .join('')
       .toUpperCase()
       .slice(0, 2);
   };
 
   if (isLoading) {
     return (
-      <Card style={{ borderRadius: "12px", textAlign: "center", padding: "40px 0" }}>
-        <Text type="secondary">Loading user profile details...</Text>
-      </Card>
+      <div className="flex justify-center py-20">
+        <Spin size="large" />
+      </div>
     );
   }
 
   if (!user) {
     return (
-      <Card style={{ borderRadius: "12px", textAlign: "center", padding: "40px 0" }}>
+      <div className="rounded-lg border border-slate-200 bg-white p-12 text-center">
         <Empty description="User profile not found" />
-        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/users")} style={{ marginTop: 16 }}>
+        <Button
+          icon={<ArrowLeftOutlined />}
+          onClick={() => navigate('/users')}
+          className="mt-4"
+        >
           Back to Users
         </Button>
-      </Card>
+      </div>
     );
   }
 
+  const lastActiveTime = user.lastActiveAt
+    ? new Date(user.lastActiveAt).getTime()
+    : null;
+
   const completenessItems = [
-    { label: "Personal Details", status: !!user.profile },
-    { label: "Bank Details", status: !!user.bank_detail?.length },
-    { label: "Education Details", status: !!user.education_detail?.length },
-    { label: "Training Details", status: !!user.trainning_detail?.length },
-    { label: "Contract Details", status: !!user.contract_detail?.length },
-    { label: "Documents", status: !!user.document?.length },
+    { label: 'Personal', done: !!user.profile },
+    { label: 'Bank', done: !!user.bank_detail?.length },
+    { label: 'Education', done: !!user.education_detail?.length },
+    { label: 'Training', done: !!user.trainning_detail?.length },
+    { label: 'Contract', done: !!user.contract_detail?.length },
+    { label: 'Documents', done: !!user.document?.length }
+  ];
+  const completedCount = completenessItems.filter((i) => i.done).length;
+  const completenessPct = Math.round(
+    (completedCount / completenessItems.length) * 100
+  );
+
+  const profileData = user.profile || {};
+
+  const tabItems = [
+    ...(canViewReports && id
+      ? [
+          {
+            key: 'summary',
+            label: (
+              <span className="flex items-center gap-1.5">
+                <BarChartOutlined />
+                Summary &amp; Reports
+              </span>
+            ),
+            children: <UserSummaryReportPanel userId={id} />
+          }
+        ]
+      : []),
+    {
+      key: 'profile',
+      label: (
+        <span className="flex items-center gap-1.5">
+          <UserOutlined />
+          Profile &amp; HR
+        </span>
+      ),
+      children: (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200">
+              <h3 className="text-xs font-semibold text-[#111827] uppercase tracking-wide m-0">
+                Personal Details
+              </h3>
+            </div>
+            <div className="p-4">
+              <Descriptions column={1} size="small">
+                <Descriptions.Item label="Full Name">
+                  {user.name || '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Email">
+                  {user.email || '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Phone">
+                  {user.phoneNumber || '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Department">
+                  {profileData.department?.name || '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Joined Date">
+                  {user.joinedDate
+                    ? dayjs(user.joinedDate).format('MMM D, YYYY')
+                    : '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Gender">
+                  {profileData.gender || '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Date of Birth">
+                  {profileData.dob
+                    ? dayjs(profileData.dob).format('MMM D, YYYY')
+                    : '—'}
+                </Descriptions.Item>
+              </Descriptions>
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200">
+              <h3 className="text-xs font-semibold text-[#111827] uppercase tracking-wide m-0">
+                Addresses &amp; Emergency
+              </h3>
+            </div>
+            <div className="p-4">
+              <Descriptions column={1} size="small">
+                <Descriptions.Item label="Current Address">
+                  {profileData.temporaryAddress || profileData.currentAddress || '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Permanent Address">
+                  {profileData.permanentAddress || '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Citizenship / ID">
+                  {profileData.citizenshipNo || '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="PAN No">
+                  {profileData.panNo || '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Emergency Contact">
+                  {profileData.emergencyContactName
+                    ? `${profileData.emergencyContactName} (${profileData.emergencyContactNumber || '—'})`
+                    : '—'}
+                </Descriptions.Item>
+              </Descriptions>
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-slate-200 bg-white overflow-hidden lg:col-span-2">
+            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200">
+              <h3 className="text-xs font-semibold text-[#111827] uppercase tracking-wide m-0">
+                Bank Accounts ({user.bank_detail?.length || 0})
+              </h3>
+            </div>
+            {!user.bank_detail?.length ? (
+              <div className="p-6">
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="No bank details added"
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4">
+                {user.bank_detail.map((detail: any, idx: number) => (
+                  <div
+                    key={detail.id || idx}
+                    className="rounded-lg border border-slate-200 p-3.5"
+                  >
+                    <div className="text-sm font-medium text-[#111827] mb-2">
+                      {detail.bankName || 'Bank Account'}
+                    </div>
+                    <Descriptions column={1} size="small">
+                      <Descriptions.Item label="Account Name">
+                        {detail.accountName || '—'}
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Account No">
+                        {detail.accountNo || '—'}
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Branch">
+                        {detail.bankBranch || '—'}
+                      </Descriptions.Item>
+                    </Descriptions>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )
+    },
+    {
+      key: 'education',
+      label: (
+        <span className="flex items-center gap-1.5">
+          <BookOutlined />
+          Education &amp; Training
+        </span>
+      ),
+      children: (
+        <div className="flex flex-col gap-4">
+          <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200">
+              <h3 className="text-xs font-semibold text-[#111827] uppercase tracking-wide m-0">
+                Education ({user.education_detail?.length || 0})
+              </h3>
+            </div>
+            {!user.education_detail?.length ? (
+              <div className="p-6">
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="No educational details added"
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4">
+                {user.education_detail.map((d: any, idx: number) => (
+                  <div
+                    key={d.id || idx}
+                    className="rounded-lg border border-slate-200 p-3.5"
+                  >
+                    <div className="text-sm font-medium text-[#111827] mb-2">
+                      {d.faculty || 'Education'}
+                    </div>
+                    <Descriptions column={1} size="small">
+                      <Descriptions.Item label="Institution">
+                        {d.universityCollege || '—'}
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Passed Year">
+                        {d.yearOfPassing || '—'}
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Issue Place">
+                        {d.placeOfIssue || '—'}
+                      </Descriptions.Item>
+                    </Descriptions>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200">
+              <h3 className="text-xs font-semibold text-[#111827] uppercase tracking-wide m-0">
+                Training &amp; Certificates ({user.trainning_detail?.length || 0})
+              </h3>
+            </div>
+            {!user.trainning_detail?.length ? (
+              <div className="p-6">
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="No training records added"
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4">
+                {user.trainning_detail.map((t: any, idx: number) => (
+                  <div
+                    key={t.id || idx}
+                    className="rounded-lg border border-slate-200 p-3.5"
+                  >
+                    <Descriptions column={1} size="small">
+                      <Descriptions.Item label="Topic">
+                        {t.topic || '—'}
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Institution">
+                        {t.institution || '—'}
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Duration">
+                        {t.duration || '—'}
+                      </Descriptions.Item>
+                    </Descriptions>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )
+    },
+    {
+      key: 'documents',
+      label: (
+        <span className="flex items-center gap-1.5">
+          <FileTextOutlined />
+          Contracts &amp; Docs
+        </span>
+      ),
+      children: (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <section className="rounded-lg border border-slate-200 bg-white p-4">
+            <h3 className="text-xs font-semibold text-[#111827] uppercase tracking-wide m-0 mb-3">
+              Contracts ({user.contract_detail?.length || 0})
+            </h3>
+            {!user.contract_detail?.length ? (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="No contracts uploaded"
+              />
+            ) : (
+              <div className="text-sm text-slate-700">
+                {user.contract_detail.length} contract record(s) on file.
+              </div>
+            )}
+          </section>
+          <section className="rounded-lg border border-slate-200 bg-white p-4">
+            <h3 className="text-xs font-semibold text-[#111827] uppercase tracking-wide m-0 mb-3">
+              Documents ({user.document?.length || 0})
+            </h3>
+            {!user.document?.length ? (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="No documents uploaded"
+              />
+            ) : (
+              <div className="text-sm text-slate-700">
+                {user.document.length} document(s) uploaded.
+              </div>
+            )}
+          </section>
+        </div>
+      )
+    },
+    ...(canManageOverrides && id
+      ? [
+          {
+            key: 'permissions',
+            label: (
+              <span className="flex items-center gap-1.5">
+                <SafetyCertificateOutlined />
+                Permissions &amp; Overrides
+              </span>
+            ),
+            children: <UserPermissionOverridePanel userId={id} />
+          }
+        ]
+      : [])
   ];
 
   return (
-    <div style={{ padding: "0 4px 24px 4px" }}>
-      {/* Breadcrumb & Navigation */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+    <div className="flex flex-col gap-4 pb-8">
+      {/* Breadcrumb + Single Back Button */}
+      <div className="flex items-center justify-between gap-3">
         <Breadcrumb
           items={[
             { title: <Link to="/users">Users</Link> },
-            { title: user.name || "User Details" },
+            { title: user.name || 'User Details' }
           ]}
         />
-        {!isMobile && (
-          <Button 
-            icon={<ArrowLeftOutlined />} 
-            onClick={() => navigate("/users")}
-            size="middle"
-          >
-            Back to Users
-          </Button>
-        )}
+        <Button
+          icon={<ArrowLeftOutlined />}
+          onClick={() => navigate('/users')}
+          size="small"
+        >
+          Back
+        </Button>
       </div>
 
-      {/* Header Profile Hero Card */}
-      <Card
-        style={{
-          borderRadius: "16px",
-          marginBottom: 20,
-          boxShadow: "0 4px 20px rgba(0,0,0,0.05)",
-          overflow: "hidden",
-          border: "1px solid #e2e8f0"
-        }}
-        styles={{ body: { padding: isMobile ? "16px" : "24px" } }}
-      >
-        <Row gutter={[24, 24]} align="middle">
-          <Col xs={24} md={16} lg={18}>
-            <div style={{ display: "flex", alignItems: "flex-start", gap: isMobile ? 12 : 20, flexWrap: "wrap" }}>
-              <Button
-                type="text"
-                shape="circle"
-                icon={<ArrowLeftOutlined style={{ fontSize: isMobile ? 18 : 20 }} />}
-                onClick={() => navigate("/users")}
-                className="flex items-center justify-center -ml-1 text-gray-600 hover:text-blue-600 hover:bg-gray-100 shrink-0"
-                title="Back to Users"
-              />
-              <Avatar
-                size={isMobile ? 56 : 88}
-                src={user.avatar}
-                style={{
-                  backgroundColor: user.avatar ? "transparent" : "#1677ff",
-                  fontSize: isMobile ? "22px" : "32px",
-                  fontWeight: 600,
-                  boxShadow: "0 4px 12px rgba(22, 119, 255, 0.25)",
-                  flexShrink: 0
-                }}
-              >
-                {!user.avatar && getInitials(user.name)}
-              </Avatar>
+      {/* Compact Minimal Profile Hero Card */}
+      <div className="rounded-lg border border-slate-200 bg-white p-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-4 min-w-0">
+            <Avatar
+              size={64}
+              src={user.avatar}
+              style={{
+                backgroundColor: user.avatar ? 'transparent' : '#0c66e4',
+                fontSize: 22,
+                fontWeight: 600,
+                flexShrink: 0
+              }}
+            >
+              {!user.avatar && getInitials(user.name)}
+            </Avatar>
 
-              <div style={{ flex: 1, minWidth: isMobile ? 180 : 240 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                  <Title level={isMobile ? 4 : 2} style={{ margin: 0, color: "#1e293b" }}>
-                    {user.name}
-                  </Title>
-                  <UserActivityStatus
-                    userId={id || ""}
-                    lastActiveTime={lastActiveTime}
-                    size="small"
-                    showAvatar={false}
-                  />
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-                  <Tag color="blue" style={{ borderRadius: "6px", padding: "2px 10px", fontWeight: 500 }}>
-                    <SafetyCertificateOutlined style={{ marginRight: 4 }} />
-                    {user.role?.name || "User"}
-                  </Tag>
-                  
-                  {user.profile?.department?.name && (
-                    <Tag color="purple" style={{ borderRadius: "6px", padding: "2px 10px" }}>
-                      {user.profile.department.name}
-                    </Tag>
-                  )}
-
-                  <Tag
-                    color={user.status === "active" ? "success" : "error"}
-                    style={{ borderRadius: "6px", padding: "2px 10px", textTransform: "capitalize" }}
-                  >
-                    ● {user.status}
-                  </Tag>
-                </div>
-
-                <Space size="large" style={{ marginTop: 12, color: "#64748b" }} wrap>
-                  <Text type="secondary">
-                    <MailOutlined style={{ marginRight: 6, color: "#1677ff" }} />
-                    {user.email}
-                  </Text>
-                  <Text type="secondary">
-                    <PhoneOutlined style={{ marginRight: 6, color: "#52c41a" }} />
-                    {user.phoneNumber || "No phone registered"}
-                  </Text>
-                  {(user as any).creator?.name && (
-                    <Text type="secondary">
-                      <UserOutlined style={{ marginRight: 6, color: "#722ed1" }} />
-                      Created by: <span className="font-medium text-slate-700">{(user as any).creator?.name}</span>
-                    </Text>
-                  )}
-                </Space>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl font-semibold text-[#111827] m-0 truncate">
+                  {user.name}
+                </h1>
+                <UserActivityStatus
+                  userId={id || ''}
+                  lastActiveTime={lastActiveTime}
+                  size="small"
+                  showAvatar={false}
+                />
               </div>
-            </div>
-          </Col>
 
-          <Col xs={24} md={8} lg={6} style={{ textAlign: "right" }}>
-            <Space direction="vertical" style={{ width: "100%" }} size="middle">
-              <Link to={`/user/${id}/edit`} style={{ width: "100%", display: "block" }}>
-                <Button type="primary" icon={<EditOutlined />} block size="large" style={{ borderRadius: "8px" }}>
-                  Edit Profile
-                </Button>
-              </Link>
-              <Link to={`/user/${id}/history`} style={{ width: "100%", display: "block" }}>
-                <Button 
-                  icon={<HistoryOutlined style={{ color: "#0958d9" }} />} 
-                  block 
-                  size="large"
-                  style={{ borderRadius: "8px", borderColor: "#91caff", color: "#0958d9", background: "#e6f4ff" }}
-                >
-                  View Profile History
-                </Button>
-              </Link>
-            </Space>
-          </Col>
-        </Row>
-      </Card>
-
-      {/* Profile Completeness Card */}
-      <Card
-        size="small"
-        style={{
-          borderRadius: "14px",
-          marginBottom: 24,
-          border: "1px solid #e2e8f0",
-          boxShadow: "0 2px 10px rgba(0,0,0,0.02)"
-        }}
-        styles={{ body: { padding: "20px" } }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-          <div>
-            <Text strong style={{ fontSize: 16, color: "#1e293b" }}>Profile Completion</Text>
-            <Text type="secondary" style={{ display: "block", fontSize: 12 }}>
-              Keep user information up to date for accuracy in payroll and assignments
-            </Text>
-          </div>
-          <Text strong style={{ fontSize: 22, color: completenessPercentage === 100 ? "#52c41a" : "#1677ff" }}>
-            {completenessPercentage}%
-          </Text>
-        </div>
-
-        <Progress
-          percent={completenessPercentage}
-          showInfo={false}
-          strokeColor={{
-            "0%": "#108ee9",
-            "100%": "#87d068",
-          }}
-          size={["100%", 10]}
-          style={{ marginBottom: 16 }}
-        />
-
-        <Row gutter={[12, 12]}>
-          {completenessItems.map((item, idx) => (
-            <Col xs={12} sm={8} md={4} key={idx}>
-              <div
-                style={{
-                  padding: "8px 12px",
-                  borderRadius: "8px",
-                  backgroundColor: item.status ? "#f6ffed" : "#f5f5f5",
-                  border: `1px solid ${item.status ? "#b7eb8f" : "#e8e8e8"}`,
-                  display: "flex",
-                  alignItems: "center",
-                  justify: "space-between",
-                  fontSize: "12px",
-                  fontWeight: 500
-                }}
-              >
-                <span style={{ color: item.status ? "#274f10" : "#595959", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {item.label}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-slate-500">
+                <span className="font-medium text-slate-700 capitalize">
+                  {user.role?.displayName || user.role?.name || 'User'}
                 </span>
-                {item.status ? (
-                  <CheckCircleOutlined style={{ color: "#52c41a", marginLeft: 6 }} />
-                ) : (
-                  <CloseCircleOutlined style={{ color: "#bfbfbf", marginLeft: 6 }} />
+                {profileData.department?.name && (
+                  <span>· {profileData.department.name}</span>
+                )}
+                <span
+                  className={
+                    user.status === 'active'
+                      ? 'text-emerald-700 font-medium capitalize'
+                      : 'text-rose-700 font-medium capitalize'
+                  }
+                >
+                  · {user.status}
+                </span>
+                {user.joinedDate && (
+                  <span>· Joined {dayjs(user.joinedDate).format('MMM D, YYYY')}</span>
                 )}
               </div>
-            </Col>
-          ))}
-        </Row>
-      </Card>
 
-      {/* Main Tabbed Details Section */}
-      <Card
-        style={{
-          borderRadius: "14px",
-          border: "1px solid #e2e8f0",
-          boxShadow: "0 2px 10px rgba(0,0,0,0.02)"
-        }}
-        styles={{ body: { padding: "20px" } }}
-      >
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs text-slate-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <MailOutlined className="text-slate-400" />
+                  {user.email}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <PhoneOutlined className="text-slate-400" />
+                  {user.phoneNumber || 'No phone'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2 shrink-0">
+            <div className="flex items-center gap-2">
+              <Button
+                icon={<HistoryOutlined />}
+                onClick={() => navigate(`/user/${id}/history`)}
+              >
+                History
+              </Button>
+              <Button
+                type="primary"
+                icon={<EditOutlined />}
+                onClick={() => navigate(`/user/${id}/edit`)}
+              >
+                Edit Profile
+              </Button>
+            </div>
+
+            <Tooltip
+              title={completenessItems
+                .map((i) => `${i.done ? '✓' : '○'} ${i.label}`)
+                .join('  ')}
+            >
+              <div className="flex items-center gap-2 w-48">
+                <Progress
+                  percent={completenessPct}
+                  showInfo={false}
+                  strokeColor="#0c66e4"
+                  size={['100%', 5]}
+                  className="m-0 flex-1"
+                />
+                <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                  {completenessPct}% complete
+                </span>
+              </div>
+            </Tooltip>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content Tabs (Clean 5 Tabs — Zero Horizontal Overflow) */}
+      <div className="rounded-lg border border-slate-200 bg-white px-5 py-3">
         <Tabs
-          activeKey={activeTab}
+          activeKey={effectiveActiveTab}
           onChange={setActiveTab}
-          type="line"
-          size="large"
-          items={[
-            {
-              key: "1",
-              label: (
-                <span>
-                  <IdcardOutlined /> Account & Personal Info
-                </span>
-              ),
-              children: (
-                <div style={{ paddingTop: 12 }}>
-                  <Divider orientation="left" style={{ borderColor: "#cbd5e1" }}>
-                    Authentication & System Info
-                  </Divider>
-                  <Descriptions 
-                    bordered 
-                    column={{ xs: 1, sm: 2, md: 3 }}
-                    size="small"
-                    labelStyle={{ backgroundColor: "#f8fafc", fontWeight: 600, color: "#334155" }}
-                  >
-                    <Descriptions.Item label="Username">{user.username || "N/A"}</Descriptions.Item>
-                    <Descriptions.Item label="Email">{user.email}</Descriptions.Item>
-                    <Descriptions.Item label="Phone Number">{user.phoneNumber || "N/A"}</Descriptions.Item>
-                    <Descriptions.Item label="Role">{user.role?.name || "N/A"}</Descriptions.Item>
-                    <Descriptions.Item label="Status">
-                      <Tag color={user.status === "active" ? "blue" : "default"}>{user.status}</Tag>
-                    </Descriptions.Item>
-                    <Descriptions.Item label="2FA Enabled">
-                      {user.isTwoFAEnabled ? (
-                        <Space><CheckCircleOutlined style={{ color: "#1677ff" }} /> <Text style={{ color: "#1677ff" }}>Enabled</Text></Space>
-                      ) : (
-                        <Space><CloseCircleOutlined style={{ color: "#ff4d4f" }} /> <Text type="danger">Disabled</Text></Space>
-                      )}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="Last Active">
-                      {user.lastActiveAt ? dayjs(user.lastActiveAt).format("YYYY-MM-DD HH:mm:ss") : "Never"}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="Joined Date">
-                      {user.joinedDate ? dayjs(user.joinedDate).format("YYYY-MM-DD") : "N/A"}
-                    </Descriptions.Item>
-                  </Descriptions>
-
-                  <Divider orientation="left" style={{ borderColor: "#cbd5e1", marginTop: 32 }}>
-                    Personal Details
-                  </Divider>
-                  <Descriptions 
-                    bordered 
-                    column={{ xs: 1, sm: 2, md: 3 }}
-                    size="small"
-                    labelStyle={{ backgroundColor: "#f8fafc", fontWeight: 600, color: "#334155" }}
-                  >
-                    <Descriptions.Item label="Full Name">{user.name}</Descriptions.Item>
-                    <Descriptions.Item label="Department">{user.profile?.department?.name || "N/A"}</Descriptions.Item>
-                    <Descriptions.Item label="Date of Birth">
-                      {user.profile?.dateOfBirth ? dayjs(user.profile.dateOfBirth).format("YYYY-MM-DD") : "N/A"}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="Blood Group">{user.profile?.bloodGroup || "N/A"}</Descriptions.Item>
-                    <Descriptions.Item label="Gender">{user.profile?.gender || "N/A"}</Descriptions.Item>
-                    <Descriptions.Item label="Marital Status">{user.profile?.maritalStatus || "N/A"}</Descriptions.Item>
-                    <Descriptions.Item label="Contact No">{user.profile?.contactNo || "N/A"}</Descriptions.Item>
-                    <Descriptions.Item label="Personal Email">{user.profile?.personalEmail || "N/A"}</Descriptions.Item>
-                    <Descriptions.Item label="PAN No">{user.profile?.panNo || "N/A"}</Descriptions.Item>
-                    <Descriptions.Item label="Location">{user.profile?.location || "N/A"}</Descriptions.Item>
-                    <Descriptions.Item label="Tax Calculation">{user.profile?.taxCalculation || "N/A"}</Descriptions.Item>
-                  </Descriptions>
-
-                  {(user.profile?.guardianName || user.profile?.guardianContact) && (
-                    <>
-                      <Divider orientation="left" style={{ borderColor: "#cbd5e1", marginTop: 32 }}>
-                        Guardian Information
-                      </Divider>
-                      <Descriptions 
-                        bordered 
-                        column={{ xs: 1, sm: 2, md: 3 }}
-                        size="small"
-                        labelStyle={{ backgroundColor: "#f8fafc", fontWeight: 600, color: "#334155" }}
-                      >
-                        <Descriptions.Item label="Guardian Name">{user.profile?.guardianName || "N/A"}</Descriptions.Item>
-                        <Descriptions.Item label="Relation">{user.profile?.guardianRelation || "N/A"}</Descriptions.Item>
-                        <Descriptions.Item label="Contact">{user.profile?.guardianContact || "N/A"}</Descriptions.Item>
-                      </Descriptions>
-                    </>
-                  )}
-                </div>
-              ),
-            },
-            {
-              key: "2",
-              label: (
-                <span>
-                  <HomeOutlined /> Addresses
-                </span>
-              ),
-              children: (
-                <div style={{ paddingTop: 12 }}>
-                  <Row gutter={[20, 20]}>
-                    <Col xs={24} md={12}>
-                      <Card 
-                        title={<Space><EnvironmentOutlined style={{ color: "#1677ff" }} /> Permanent Address</Space>}
-                        size="small"
-                        style={{ borderRadius: "10px", border: "1px solid #e2e8f0" }}
-                      >
-                        <Descriptions bordered column={1} size="small" labelStyle={{ width: "40%", fontWeight: 500 }}>
-                          <Descriptions.Item label="Country">{user.profile?.permanentAddressCountry || "N/A"}</Descriptions.Item>
-                          <Descriptions.Item label="State">{user.profile?.permanentAddressState || "N/A"}</Descriptions.Item>
-                          <Descriptions.Item label="District">{user.profile?.permanentAddressDistrict || "N/A"}</Descriptions.Item>
-                          <Descriptions.Item label="Local Jurisdiction">{user.profile?.permanentAddressLocalJurisdiction || "N/A"}</Descriptions.Item>
-                          <Descriptions.Item label="Ward No">{user.profile?.permanentAddressWardNo || "N/A"}</Descriptions.Item>
-                          <Descriptions.Item label="Locality">{user.profile?.permanentAddressLocality || "N/A"}</Descriptions.Item>
-                        </Descriptions>
-                      </Card>
-                    </Col>
-                    <Col xs={24} md={12}>
-                      <Card 
-                        title={<Space><EnvironmentOutlined style={{ color: "#fa8c16" }} /> Temporary Address</Space>}
-                        size="small"
-                        style={{ borderRadius: "10px", border: "1px solid #e2e8f0" }}
-                      >
-                        <Descriptions bordered column={1} size="small" labelStyle={{ width: "40%", fontWeight: 500 }}>
-                          <Descriptions.Item label="Country">{user.profile?.temporaryAddressCountry || "N/A"}</Descriptions.Item>
-                          <Descriptions.Item label="State">{user.profile?.temporaryAddressState || "N/A"}</Descriptions.Item>
-                          <Descriptions.Item label="District">{user.profile?.temporaryAddressDistrict || "N/A"}</Descriptions.Item>
-                          <Descriptions.Item label="Local Jurisdiction">{user.profile?.temporaryAddressLocalJurisdiction || "N/A"}</Descriptions.Item>
-                          <Descriptions.Item label="Ward No">{user.profile?.temporaryAddressWardNo || "N/A"}</Descriptions.Item>
-                          <Descriptions.Item label="Locality">{user.profile?.temporaryAddressLocality || "N/A"}</Descriptions.Item>
-                        </Descriptions>
-                      </Card>
-                    </Col>
-                  </Row>
-                </div>
-              ),
-            },
-            {
-              key: "3",
-              label: (
-                <span>
-                  <BankOutlined /> Bank Details
-                </span>
-              ),
-              children: (
-                <div style={{ paddingTop: 12 }}>
-                  {!user.bank_detail?.length ? (
-                    <Empty description="No bank details added for this user" />
-                  ) : (
-                    <Row gutter={[16, 16]}>
-                      {user.bank_detail.map((detail: any, index: number) => (
-                        <Col xs={24} md={12} lg={8} key={detail.id || index}>
-                          <Card
-                            size="small"
-                            style={{
-                              borderRadius: "10px",
-                              border: "1px solid #d9d9d9",
-                              background: "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)"
-                            }}
-                            title={<Space><BankOutlined style={{ color: "#1677ff" }} /> {detail.bankName || "Bank Account"}</Space>}
-                          >
-                            <Descriptions bordered column={1} size="small" labelStyle={{ width: "45%", fontWeight: 500 }}>
-                              <Descriptions.Item label="Account Name">{detail.accountName || "N/A"}</Descriptions.Item>
-                              <Descriptions.Item label="Account No">{detail.accountNo || "N/A"}</Descriptions.Item>
-                              <Descriptions.Item label="Bank Branch">{detail.bankBranch || "N/A"}</Descriptions.Item>
-                            </Descriptions>
-                          </Card>
-                        </Col>
-                      ))}
-                    </Row>
-                  )}
-                </div>
-              ),
-            },
-            {
-              key: "4",
-              label: (
-                <span>
-                  <BookOutlined /> Education & Training
-                </span>
-              ),
-              children: (
-                <div style={{ paddingTop: 12 }}>
-                  <Title level={5} style={{ marginBottom: 16 }}>Educational Background</Title>
-                  {!user.education_detail?.length ? (
-                    <Empty description="No educational details added" />
-                  ) : (
-                    <Row gutter={[16, 16]}>
-                      {user.education_detail.map((detail: any, index: number) => (
-                        <Col xs={24} md={12} key={detail.id || index}>
-                          <Card
-                            size="small"
-                            style={{ borderRadius: "10px", border: "1px solid #e2e8f0" }}
-                            title={<Space><BookOutlined style={{ color: "#722ed1" }} /> {detail.faculty || "Education"}</Space>}
-                          >
-                            <Descriptions bordered column={1} size="small" labelStyle={{ width: "40%", fontWeight: 500 }}>
-                              <Descriptions.Item label="Institution">{detail.universityCollege || "N/A"}</Descriptions.Item>
-                              <Descriptions.Item label="Faculty">{detail.faculty || "N/A"}</Descriptions.Item>
-                              <Descriptions.Item label="Passed Year">{detail.yearOfPassing || "N/A"}</Descriptions.Item>
-                              <Descriptions.Item label="Issue Place">{detail.placeOfIssue || "N/A"}</Descriptions.Item>
-                            </Descriptions>
-                          </Card>
-                        </Col>
-                      ))}
-                    </Row>
-                  )}
-
-                  {user.trainning_detail?.length > 0 && (
-                    <>
-                      <Divider style={{ margin: "24px 0" }} />
-                      <Title level={5} style={{ marginBottom: 16 }}>Training Details</Title>
-                      <Row gutter={[16, 16]}>
-                        {user.trainning_detail.map((train: any, index: number) => (
-                          <Col xs={24} md={12} key={train.id || index}>
-                            <Card size="small" style={{ borderRadius: "10px", border: "1px solid #e2e8f0" }}>
-                              <Descriptions bordered column={1} size="small">
-                                <Descriptions.Item label="Topic">{train.topic || "N/A"}</Descriptions.Item>
-                                <Descriptions.Item label="Institution">{train.institution || "N/A"}</Descriptions.Item>
-                                <Descriptions.Item label="Duration">{train.duration || "N/A"}</Descriptions.Item>
-                              </Descriptions>
-                            </Card>
-                          </Col>
-                        ))}
-                      </Row>
-                    </>
-                  )}
-                </div>
-              ),
-            },
-            {
-              key: "5",
-              label: (
-                <span>
-                  <FileTextOutlined /> Contracts & Documents
-                </span>
-              ),
-              children: (
-                <div style={{ paddingTop: 12 }}>
-                  <Row gutter={[20, 20]}>
-                    <Col xs={24} md={12}>
-                      <Card title="Contract Summary" size="small" style={{ borderRadius: "10px" }}>
-                        {!user.contract_detail?.length ? (
-                          <Empty description="No contract details available" />
-                        ) : (
-                          <Descriptions bordered column={1} size="small">
-                            <Descriptions.Item label="Contracts Count">{user.contract_detail.length}</Descriptions.Item>
-                          </Descriptions>
-                        )}
-                      </Card>
-                    </Col>
-                    <Col xs={24} md={12}>
-                      <Card title="Uploaded Documents" size="small" style={{ borderRadius: "10px" }}>
-                        {!user.document?.length ? (
-                          <Empty description="No documents uploaded" />
-                        ) : (
-                          <Descriptions bordered column={1} size="small">
-                            <Descriptions.Item label="Documents Count">{user.document.length}</Descriptions.Item>
-                          </Descriptions>
-                        )}
-                      </Card>
-                    </Col>
-                  </Row>
-                </div>
-              ),
-            },
-            ...(permissionChecker.isSuperAdmin() ||
-            permissionChecker.hasResourceAccess("permission", "put") ||
-            permissionChecker.hasAttribute("roles-permissions", "canManageUserOverrides")
-              ? [
-                  {
-                    key: "6",
-                    label: (
-                      <span>
-                        <SafetyCertificateOutlined /> Permissions & Overrides
-                      </span>
-                    ),
-                    children: id ? (
-                      <div style={{ paddingTop: 12 }}>
-                        <UserPermissionOverridePanel userId={id} />
-                      </div>
-                    ) : null,
-                  },
-                ]
-              : []),
-          ]}
+          items={tabItems}
         />
-      </Card>
+      </div>
     </div>
   );
 };
