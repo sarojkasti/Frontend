@@ -295,7 +295,7 @@ const ClientView: React.FC = () => {
       {/* Sleek, Space-Efficient Integrated Client Card with Reduced Top Margin */}
       <Card
         className="shadow-sm border-slate-200/90 rounded-xl bg-white overflow-hidden mt-0"
-        bodyStyle={{ padding: isMobile ? '10px 12px' : '14px 18px' }}
+        styles={{ body: { padding: isMobile ? '10px 12px' : '14px 18px' } }}
       >
         {/* Header Bar: Back, Avatar, Name, Status, Tags, and Primary Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">

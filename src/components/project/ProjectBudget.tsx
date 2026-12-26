@@ -393,7 +393,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ project }) => {
             <Col span={24}>
               <Card 
                 title="Budget Progress"
-                bodyStyle={{ padding: isMobile ? '12px 8px' : '24px' }}
+                styles={{ body: { padding: isMobile ? '12px 8px' : '24px' } }}
               >
                 <Progress
                   percent={parseFloat(hourProgress.toFixed(1))}
@@ -411,7 +411,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ project }) => {
             <Col xs={24} lg={12}>
               <Card 
                 title="User Contributions"
-                bodyStyle={{ padding: isMobile ? '8px' : '24px' }}
+                styles={{ body: { padding: isMobile ? '8px' : '24px' } }}
               >
                 <ResponsiveTable
                   dataSource={userContributions as any[]}
@@ -425,7 +425,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ project }) => {
             <Col xs={24} lg={12}>
               <Card 
                 title="Task Details"
-                bodyStyle={{ padding: isMobile ? '8px' : '24px' }}
+                styles={{ body: { padding: isMobile ? '8px' : '24px' } }}
               >
                 <ResponsiveTable
                   dataSource={taskContributions as any[]}

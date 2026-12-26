@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Collapse,
+  DatePicker,
   Empty,
   Input,
   Popconfirm,
@@ -13,8 +14,10 @@ import {
   Spin,
   message
 } from 'antd';
+import dayjs, { Dayjs } from 'dayjs';
 import {
   AppstoreOutlined,
+  ClockCircleOutlined,
   CodeOutlined,
   DownOutlined,
   RightOutlined,
@@ -30,11 +33,15 @@ import {
 } from '@/hooks/permission/useUserPermissions';
 import {
   CatalogModule,
+  DURATION_PRESETS,
+  DurationPresetKey,
   ModuleAttributesMap,
   OverrideEffect,
   PermissionRecord,
   buildDomainCatalog,
-  countModifiedAttributeModules
+  computeExpiryFromPreset,
+  countModifiedAttributeModules,
+  formatExpiryLabel
 } from '@/lib/permissions/permissionCatalog';
 import PermissionMatrixRow from '@/components/Role/PermissionMatrixRow';
 import PartialAttributesDrawer from '@/components/Role/PartialAttributesDrawer';
@@ -71,6 +78,12 @@ const UserPermissionOverridePanel = ({
   const [initialOverrideMap, setInitialOverrideMap] = useState<
     Map<string, OverrideEffect>
   >(new Map());
+  const [overrideExpiryMap, setOverrideExpiryMap] = useState<
+    Map<string, string | null>
+  >(new Map());
+  const [durationPreset, setDurationPreset] =
+    useState<DurationPresetKey>('permanent');
+  const [customExpiryDate, setCustomExpiryDate] = useState<Dayjs | null>(null);
   const [userAttrs, setUserAttrs] = useState<ModuleAttributesMap>({});
   const [initialUserAttrs, setInitialUserAttrs] = useState<ModuleAttributesMap>({});
   const [drawerModule, setDrawerModule] = useState<CatalogModule | null>(null);
@@ -78,13 +91,17 @@ const UserPermissionOverridePanel = ({
   useEffect(() => {
     if (userPermState) {
       const nextMap = new Map<string, OverrideEffect>();
+      const nextExpiry = new Map<string, string | null>();
       (userPermState.overrides || []).forEach((ov) => {
         if (ov?.permissionId && (ov.effect === 'allow' || ov.effect === 'deny')) {
-          nextMap.set(ov.permissionId.toString(), ov.effect);
+          const id = ov.permissionId.toString();
+          nextMap.set(id, ov.effect);
+          nextExpiry.set(id, ov.expiresAt || null);
         }
       });
       setOverrideMap(new Map(nextMap));
       setInitialOverrideMap(new Map(nextMap));
+      setOverrideExpiryMap(new Map(nextExpiry));
       setUserAttrs(userPermState.userAttributes || {});
       setInitialUserAttrs(userPermState.userAttributes || {});
     }
@@ -145,15 +162,20 @@ const UserPermissionOverridePanel = ({
     return groups;
   }, [permissions, searchValue, methodFilter]);
 
-  const { extraGrantsCount, revokedCount } = useMemo(() => {
+  const { extraGrantsCount, revokedCount, activeExpiringCount } = useMemo(() => {
     let grants = 0;
     let revokes = 0;
+    let expiring = 0;
     overrideMap.forEach((effect, permId) => {
+      const exp = overrideExpiryMap.get(permId);
+      const isExpired = exp ? new Date(exp).getTime() <= Date.now() : false;
+      if (isExpired) return;
+      if (exp) expiring++;
       if (effect === 'allow' && !roleIdSet.has(permId)) grants++;
       if (effect === 'deny' && roleIdSet.has(permId)) revokes++;
     });
-    return { extraGrantsCount: grants, revokedCount: revokes };
-  }, [overrideMap, roleIdSet]);
+    return { extraGrantsCount: grants, revokedCount: revokes, activeExpiringCount: expiring };
+  }, [overrideMap, overrideExpiryMap, roleIdSet]);
 
   const overridesDirty = useMemo(() => {
     if (overrideMap.size !== initialOverrideMap.size) return true;
@@ -182,7 +204,14 @@ const UserPermissionOverridePanel = ({
     });
   };
 
+  const getSelectedExpiryIso = () =>
+    computeExpiryFromPreset(
+      durationPreset,
+      customExpiryDate ? customExpiryDate.endOf('day').toISOString() : null
+    );
+
   const handleSetOverride = (permId: string, effect: OverrideEffect | null) => {
+    const expiryIso = getSelectedExpiryIso();
     setOverrideMap((prev) => {
       const next = new Map(prev);
       const inRole = roleIdSet.has(permId);
@@ -197,12 +226,27 @@ const UserPermissionOverridePanel = ({
       }
       return next;
     });
+    setOverrideExpiryMap((prev) => {
+      const next = new Map(prev);
+      const inRole = roleIdSet.has(permId);
+      if (
+        effect === null ||
+        (effect === 'allow' && inRole) ||
+        (effect === 'deny' && !inRole)
+      ) {
+        next.delete(permId);
+      } else {
+        next.set(permId, expiryIso);
+      }
+      return next;
+    });
   };
 
   const handleToggleUserBucket = (
     bucketPerms: { id: string }[],
     targetGrant: boolean
   ) => {
+    const expiryIso = getSelectedExpiryIso();
     setOverrideMap((prev) => {
       const next = new Map(prev);
       for (const p of bucketPerms) {
@@ -213,6 +257,21 @@ const UserPermissionOverridePanel = ({
           else next.set(id, 'allow');
         } else {
           if (inRole) next.set(id, 'deny');
+          else next.delete(id);
+        }
+      }
+      return next;
+    });
+    setOverrideExpiryMap((prev) => {
+      const next = new Map(prev);
+      for (const p of bucketPerms) {
+        const id = p.id.toString();
+        const inRole = roleIdSet.has(id);
+        if (targetGrant) {
+          if (inRole) next.delete(id);
+          else next.set(id, expiryIso);
+        } else {
+          if (inRole) next.set(id, expiryIso);
           else next.delete(id);
         }
       }
@@ -243,7 +302,8 @@ const UserPermissionOverridePanel = ({
       const overrides = Array.from(overrideMap.entries()).map(
         ([permissionId, effect]) => ({
           permissionId,
-          effect
+          effect,
+          expiresAt: overrideExpiryMap.get(permissionId) || null
         })
       );
       await updateUserPerms.mutateAsync({
@@ -325,6 +385,12 @@ const UserPermissionOverridePanel = ({
                 {customAttrsCount} custom attr{customAttrsCount > 1 ? 's' : ''}
               </span>
             )}
+            {activeExpiringCount > 0 && (
+              <span className="text-xs text-slate-500">
+                <ClockCircleOutlined className="mr-1" />
+                {activeExpiringCount} time-bound
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -390,6 +456,33 @@ const UserPermissionOverridePanel = ({
                 value: m,
                 label: m === 'ALL' ? 'All Methods' : m
               }))}
+            />
+          )}
+
+          <Select
+            value={durationPreset}
+            onChange={(val) => {
+              setDurationPreset(val);
+              if (val !== 'custom') setCustomExpiryDate(null);
+            }}
+            className="w-full sm:w-36"
+            suffixIcon={<ClockCircleOutlined />}
+            aria-label="Override duration"
+            options={DURATION_PRESETS.map((p) => ({
+              value: p.value,
+              label: p.label
+            }))}
+          />
+
+          {durationPreset === 'custom' && (
+            <DatePicker
+              value={customExpiryDate}
+              onChange={(date) => setCustomExpiryDate(date)}
+              disabledDate={(current) =>
+                current && current < dayjs().startOf('day')
+              }
+              placeholder="Expiry date"
+              className="w-full sm:w-36"
             />
           )}
 
@@ -528,6 +621,11 @@ const UserPermissionOverridePanel = ({
                               <code className="text-[11px] text-slate-400 font-mono">
                                 {perm.path}
                               </code>
+                              {override && formatExpiryLabel(overrideExpiryMap.get(id)) && (
+                                <span className="text-[10px] text-slate-500">
+                                  · {formatExpiryLabel(overrideExpiryMap.get(id))}
+                                </span>
+                              )}
                             </div>
                           </div>
                           <Radio.Group

@@ -2,6 +2,10 @@ export type ActionKey = 'view' | 'create' | 'edit' | 'delete' | 'approve';
 
 export type AccessScope = 'own' | 'assigned' | 'team' | 'all';
 
+export type OwnershipRule = 'any' | 'created_by_me' | 'assigned_to_me' | 'team';
+
+export type DurationPresetKey = 'permanent' | '24h' | '2d' | '3d' | '7d' | '30d' | 'custom';
+
 export type RolePresetKey = 'none' | 'view-only' | 'standard' | 'manager' | 'full';
 
 export type OverrideEffect = 'allow' | 'deny';
@@ -30,6 +34,7 @@ export interface ModuleDefinition {
   resources: string[];
   supportsScope?: boolean;
   attributes: ModuleAttributeDefinition[];
+  editableFields?: Array<{ key: string; label: string }>;
 }
 
 export interface DomainDefinition {
@@ -68,13 +73,88 @@ export interface UserOverrideEntry {
   permissionId: string;
   effect: OverrideEffect;
   reason?: string | null;
+  startsAt?: string | null;
+  expiresAt?: string | null;
 }
 
 export interface ModuleAttributesMap {
   [moduleKey: string]: {
     scope?: AccessScope;
+    ownership?: OwnershipRule;
+    editableFields?: string[];
     [attrKey: string]: any;
   };
+}
+
+export const OWNERSHIP_OPTIONS: Array<{
+  value: OwnershipRule;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'any',
+    label: 'Any accessible item',
+    description: 'No extra ownership check beyond data scope.'
+  },
+  {
+    value: 'created_by_me',
+    label: 'Only items created by user',
+    description: 'User can edit only records they personally created.'
+  },
+  {
+    value: 'assigned_to_me',
+    label: 'Only items assigned to user',
+    description: 'User can edit records they created or are assigned/lead on.'
+  },
+  {
+    value: 'team',
+    label: "My team's items",
+    description: "User can edit records belonging to their supervised team."
+  }
+];
+
+export const DURATION_PRESETS: Array<{
+  value: DurationPresetKey;
+  label: string;
+  hours?: number;
+}> = [
+  { value: 'permanent', label: 'Permanent' },
+  { value: '24h', label: '24 hours', hours: 24 },
+  { value: '2d', label: '2 days', hours: 48 },
+  { value: '3d', label: '3 days', hours: 72 },
+  { value: '7d', label: '7 days', hours: 168 },
+  { value: '30d', label: '30 days', hours: 720 },
+  { value: 'custom', label: 'Until date...' }
+];
+
+export function computeExpiryFromPreset(
+  preset: DurationPresetKey,
+  customDate?: Date | string | null
+): string | null {
+  if (preset === 'permanent') return null;
+  if (preset === 'custom') {
+    if (!customDate) return null;
+    const d = new Date(customDate);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  const found = DURATION_PRESETS.find((p) => p.value === preset);
+  if (!found?.hours) return null;
+  return new Date(Date.now() + found.hours * 3600 * 1000).toISOString();
+}
+
+export function formatExpiryLabel(
+  expiresAt?: string | null,
+  now: Date = new Date()
+): string | null {
+  if (!expiresAt) return null;
+  const endMs = new Date(expiresAt).getTime();
+  if (Number.isNaN(endMs)) return null;
+  const diffMs = endMs - now.getTime();
+  if (diffMs <= 0) return 'Expired';
+  const diffHours = Math.round(diffMs / (3600 * 1000));
+  if (diffHours < 24) return `${Math.max(1, diffHours)}h left`;
+  const diffDays = Math.ceil(diffHours / 24);
+  return `${diffDays}d left`;
 }
 
 export const ACTION_META: Record<
@@ -210,6 +290,14 @@ export const PERMISSION_MODULES: ModuleDefinition[] = [
         description: 'Complete engagement sign-off and lock project status.',
         defaultValue: false
       }
+    ],
+    editableFields: [
+      { key: 'name', label: 'Name' },
+      { key: 'description', label: 'Description' },
+      { key: 'status', label: 'Status' },
+      { key: 'dueDate', label: 'Due Date' },
+      { key: 'budget', label: 'Budget' },
+      { key: 'projectLeadId', label: 'Project Lead' }
     ]
   },
   {
@@ -232,6 +320,14 @@ export const PERMISSION_MODULES: ModuleDefinition[] = [
         description: 'Mark completed tasks as reviewed or verified.',
         defaultValue: false
       }
+    ],
+    editableFields: [
+      { key: 'name', label: 'Name' },
+      { key: 'description', label: 'Description' },
+      { key: 'status', label: 'Status' },
+      { key: 'dueDate', label: 'Due Date' },
+      { key: 'budgetedHours', label: 'Budgeted Hours' },
+      { key: 'rank', label: 'Priority / Rank' }
     ]
   },
   {
@@ -303,6 +399,12 @@ export const PERMISSION_MODULES: ModuleDefinition[] = [
         description: 'Export worklog records to Excel/CSV reports.',
         defaultValue: false
       }
+    ],
+    editableFields: [
+      { key: 'description', label: 'Description' },
+      { key: 'startTime', label: 'Start Time' },
+      { key: 'endTime', label: 'End Time' },
+      { key: 'taskId', label: 'Task' }
     ]
   },
   {
@@ -346,6 +448,14 @@ export const PERMISSION_MODULES: ModuleDefinition[] = [
         description: 'Download client lists and contact details.',
         defaultValue: false
       }
+    ],
+    editableFields: [
+      { key: 'name', label: 'Name' },
+      { key: 'email', label: 'Email' },
+      { key: 'phone', label: 'Phone' },
+      { key: 'address', label: 'Address' },
+      { key: 'panVat', label: 'PAN / VAT' },
+      { key: 'status', label: 'Status' }
     ]
   },
   {
@@ -406,6 +516,12 @@ export const PERMISSION_MODULES: ModuleDefinition[] = [
         description: 'Log bank/cash receipts against open invoices.',
         defaultValue: false
       }
+    ],
+    editableFields: [
+      { key: 'notes', label: 'Notes' },
+      { key: 'dueDate', label: 'Due Date' },
+      { key: 'discount', label: 'Discount' },
+      { key: 'status', label: 'Status' }
     ]
   },
 
@@ -542,6 +658,13 @@ export const PERMISSION_MODULES: ModuleDefinition[] = [
         description: 'Promote, demote, or reassign roles for staff accounts.',
         defaultValue: false
       }
+    ],
+    editableFields: [
+      { key: 'name', label: 'Name' },
+      { key: 'phoneNumber', label: 'Phone Number' },
+      { key: 'hourlyRate', label: 'Hourly Rate' },
+      { key: 'status', label: 'Status' },
+      { key: 'roleId', label: 'Role' }
     ]
   },
   {

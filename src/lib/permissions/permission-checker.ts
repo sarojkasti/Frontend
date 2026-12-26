@@ -44,6 +44,29 @@ export class PermissionChecker {
     return false;
   }
 
+  getOwnershipRule(
+    moduleKey: string
+  ): 'any' | 'created_by_me' | 'assigned_to_me' | 'team' {
+    if (this.isStrictSuperAdmin()) return 'any';
+    const rule = this.moduleAttributes[moduleKey]?.ownership;
+    if (
+      rule === 'any' ||
+      rule === 'created_by_me' ||
+      rule === 'assigned_to_me' ||
+      rule === 'team'
+    ) {
+      return rule;
+    }
+    return 'any';
+  }
+
+  canEditField(moduleKey: string, fieldKey: string): boolean {
+    if (this.isStrictSuperAdmin()) return true;
+    const fields = this.moduleAttributes[moduleKey]?.editableFields;
+    if (!Array.isArray(fields) || fields.length === 0) return true;
+    return fields.includes(fieldKey);
+  }
+
   /**
    * STRICT check for canonical superuser role ONLY.
    * Explicitly excludes 'administrator', 'admin', and permission-based fallbacks.

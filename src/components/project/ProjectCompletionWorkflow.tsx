@@ -169,7 +169,7 @@ const ProjectCompletionWorkflow: React.FC<ProjectCompletionWorkflowProps> = ({
       <Card 
         title="Project Completion Workflow" 
         style={{ marginBottom: 16 }}
-        bodyStyle={{ padding: isMobile ? '12px 8px' : '24px' }}
+        styles={{ body: { padding: isMobile ? '12px 8px' : '24px' } }}
       >
         <Steps 
           current={currentStep} 

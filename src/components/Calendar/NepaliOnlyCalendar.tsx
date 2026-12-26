@@ -381,7 +381,7 @@ const NepaliOnlyCalendar: React.FC<NepaliOnlyCalendarProps> = () => {
           onCancel={() => setIsLeaveTypeManagerVisible(false)}
           footer={null}
           width={900}
-          bodyStyle={{ padding: 0 }}
+          styles={{ body: { padding: 0 } }}
         >
           <LeaveTypeManager />
         </Modal>

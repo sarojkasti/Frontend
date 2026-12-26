@@ -5,8 +5,10 @@ import {
   buildDomainCatalog,
   buildPresetSelection,
   classifyAction,
+  computeExpiryFromPreset,
   computeIdDiff,
   countModifiedAttributeModules,
+  formatExpiryLabel,
   getAccessLevelLabel,
   getBucketState,
   getUserOverrideBucketState
@@ -117,5 +119,26 @@ describe('PermissionChecker partial attributes', () => {
     const superChecker = new PermissionChecker([], 'superuser', {});
     expect(superChecker.getScope('projects')).toBe('all');
     expect(superChecker.hasAttribute('billing', 'canRecordPayments')).toBe(true);
+  });
+
+  it('enforces ownership rule, editableFields allowlist, and expiry formatting', () => {
+    const checker = new PermissionChecker([], 'auditjunior', {
+      tasks: {
+        ownership: 'created_by_me',
+        editableFields: ['status', 'description']
+      }
+    });
+
+    expect(checker.getOwnershipRule('tasks')).toBe('created_by_me');
+    expect(checker.canEditField('tasks', 'status')).toBe(true);
+    expect(checker.canEditField('tasks', 'dueDate')).toBe(false);
+    expect(checker.canEditField('projects', 'budget')).toBe(true); // unrestricted
+
+    const now = new Date('2026-12-26T12:00:00Z');
+    expect(formatExpiryLabel('2026-12-25T12:00:00Z', now)).toBe('Expired');
+    expect(formatExpiryLabel('2026-12-26T18:00:00Z', now)).toBe('6h left');
+    expect(formatExpiryLabel('2026-12-29T12:00:00Z', now)).toBe('3d left');
+    expect(computeExpiryFromPreset('permanent')).toBeNull();
+    expect(computeExpiryFromPreset('3d')).toBeTruthy();
   });
 });

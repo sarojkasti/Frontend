@@ -385,7 +385,7 @@ const ProjectSummary = ({ project }: ProjectSummaryProps) => {
       <Col span={24}>
         <Card 
           title="Task Super & Group Progress Breakdown"
-          bodyStyle={{ padding: isMobile ? '12px 8px' : '24px' }}
+          styles={{ body: { padding: isMobile ? '12px 8px' : '24px' } }}
         >
           {isMobile ? (
             <div className="flex flex-col gap-3">
@@ -453,8 +453,7 @@ const ProjectSummary = ({ project }: ProjectSummaryProps) => {
                           </div>
                           <Progress
                             percent={group.percent}
-                            size="small"
-                            strokeWidth={6}
+                            size={["100%", 6]}
                             status={group.completed === group.total && group.total > 0 ? "success" : "normal"}
                           />
                           <div className="flex items-center justify-between text-gray-500 mt-1">

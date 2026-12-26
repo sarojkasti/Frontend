@@ -366,7 +366,7 @@ const UserHistoryDetails: React.FC = () => {
           border: "1px solid #e2e8f0",
           boxShadow: "0 4px 16px rgba(0,0,0,0.03)"
         }}
-        bodyStyle={{ padding: "20px 24px" }}
+        styles={{ body: { padding: "20px 24px" } }}
       >
         <Row gutter={[16, 16]} align="middle" justify="space-between">
           <Col xs={24} md={16}>
@@ -453,7 +453,7 @@ const UserHistoryDetails: React.FC = () => {
       <Card 
         size="small" 
         style={{ borderRadius: "12px", marginBottom: 20, border: "1px solid #e2e8f0" }}
-        bodyStyle={{ padding: "16px" }}
+        styles={{ body: { padding: "16px" } }}
       >
         <Row gutter={[16, 16]} align="middle" justify="space-between">
           <Col xs={24} md={10}>
@@ -492,7 +492,7 @@ const UserHistoryDetails: React.FC = () => {
       {/* Content Area */}
       <Card
         style={{ borderRadius: "14px", border: "1px solid #e2e8f0", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}
-        bodyStyle={{ padding: viewMode === 'table' ? "0px" : "24px" }}
+        styles={{ body: { padding: viewMode === 'table' ? "0px" : "24px" } }}
       >
         {isLoading ? (
           <div style={{ padding: "60px 0", textAlign: "center" }}>

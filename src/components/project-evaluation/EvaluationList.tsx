@@ -152,7 +152,7 @@ const EvaluationList: React.FC<EvaluationListProps> = ({ projectId }) => {
     <Card 
       title="Team Performance Evaluations"
       extra={columnCustomizer}
-      bodyStyle={{ padding: isMobile ? '12px 8px' : '24px' }}
+      styles={{ body: { padding: isMobile ? '12px 8px' : '24px' } }}
     >
       {!evaluations || evaluations.length === 0 ? (
         <Empty description="No evaluations submitted yet" />

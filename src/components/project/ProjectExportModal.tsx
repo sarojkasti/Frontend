@@ -311,7 +311,7 @@ const ProjectExportModal: React.FC<ProjectExportModalProps> = ({
         </Button>,
       ]}
       width={720}
-      bodyStyle={{ paddingTop: 12 }}
+      styles={{ body: { paddingTop: 12 } }}
     >
       {/* 1. Scope Selection Section */}
       <Card size="small" style={{ marginBottom: 16, backgroundColor: "#f8fafc" }}>

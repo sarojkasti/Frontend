@@ -280,7 +280,7 @@ const OWorklogForm = () => {
                     overflow: "hidden"
                   }}
                   className="hover:shadow-md"
-                  bodyStyle={{ padding: "16px", overflow: "visible" }}
+                  styles={{ body: { padding: "16px", overflow: "visible" } }}
                 >
                   <div>
                     <Row gutter={12} align="middle">

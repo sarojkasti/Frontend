@@ -343,7 +343,7 @@ const ProjectDetailComponent = ({ project, loading }: ProjectDetailProps) => {
               </div>
             </div>
           }
-          bodyStyle={{ padding: isMobile ? '12px 8px' : '20px 24px' }}
+          styles={{ body: { padding: isMobile ? '12px 8px' : '20px 24px' } }}
           extra={
             !isMobile && userRole === 'superuser' ? (
               <Button 

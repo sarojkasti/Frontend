@@ -806,7 +806,7 @@ const AllTaskTable = ({
   return (
     <Row style={{ width: "100%" }}>
       <Col span={24}>
-        <Card bordered={false} bodyStyle={{ padding: 0 }}>
+        <Card bordered={false} styles={{ body: { padding: 0 } }}>
           {selectedRowKeys.length > 0 && (
             <div
               style={{

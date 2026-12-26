@@ -426,7 +426,7 @@ export const ClientAuditReport: React.FC<ClientAuditReportProps> = ({ onBack }) 
       {/* High-Level Overview Metrics */}
       <Row gutter={[16, 16]}>
         <Col xs={12} sm={6}>
-          <Card className="shadow-sm border-slate-200" bodyStyle={{ padding: "16px 20px" }}>
+          <Card className="shadow-sm border-slate-200" styles={{ body: { padding: "16px 20px" } }}>
             <div className="text-xs text-slate-500 font-medium uppercase tracking-wider mb-1">
               Total Clients
             </div>
@@ -442,7 +442,7 @@ export const ClientAuditReport: React.FC<ClientAuditReportProps> = ({ onBack }) 
             className={`shadow-sm border-slate-200 ${
               summary.potentialDuplicatePairs > 0 ? "bg-amber-50/50 border-amber-200" : ""
             }`}
-            bodyStyle={{ padding: "16px 20px" }}
+            styles={{ body: { padding: "16px 20px" } }}
           >
             <div className="flex items-center justify-between mb-1">
               <span className="text-xs text-amber-700 font-medium uppercase tracking-wider">
@@ -462,7 +462,7 @@ export const ClientAuditReport: React.FC<ClientAuditReportProps> = ({ onBack }) 
         </Col>
 
         <Col xs={12} sm={6}>
-          <Card className="shadow-sm border-slate-200" bodyStyle={{ padding: "16px 20px" }}>
+          <Card className="shadow-sm border-slate-200" styles={{ body: { padding: "16px 20px" } }}>
             <div className="flex items-center justify-between mb-1">
               <span className="text-xs text-indigo-600 font-medium uppercase tracking-wider">
                 In Corporate Groups
@@ -481,7 +481,7 @@ export const ClientAuditReport: React.FC<ClientAuditReportProps> = ({ onBack }) 
         </Col>
 
         <Col xs={12} sm={6}>
-          <Card className="shadow-sm border-slate-200" bodyStyle={{ padding: "16px 20px" }}>
+          <Card className="shadow-sm border-slate-200" styles={{ body: { padding: "16px 20px" } }}>
             <div className="text-xs text-slate-500 font-medium uppercase tracking-wider mb-1">
               Standalone Entities
             </div>

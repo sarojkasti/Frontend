@@ -1946,7 +1946,7 @@ const TaskTable = ({
 
   return (
     <>
-      <Card bodyStyle={isMobile ? { padding: "12px 8px" } : undefined}>
+      <Card styles={{ body: isMobile ? { padding: "12px 8px" } : undefined }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: "16px", marginBottom: 16, flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", flex: 1, width: isMobile ? "100%" : "auto" }}>
             <Radio.Group

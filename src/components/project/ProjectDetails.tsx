@@ -64,7 +64,7 @@ const ProjectDetails = ({ project }: ProjectDetailsProps) => {
   };
 
   return (
-    <Card bodyStyle={{ padding: isMobile ? '12px 8px' : '24px' }}>
+    <Card styles={{ body: { padding: isMobile ? '12px 8px' : '24px' } }}>
       <Descriptions 
         bordered 
         column={isMobile ? 1 : 2}

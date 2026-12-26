@@ -1225,7 +1225,7 @@ const ReportsPage: React.FC<ReportsPageProps> = ({ defaultReport }) => {
           border: "1px solid #f0f0f0",
           boxShadow: "0 1px 4px rgba(0,0,0,0.03)",
         }}
-        bodyStyle={{ padding: "20px 24px" }}
+        styles={{ body: { padding: "20px 24px" } }}
       >
         <Row gutter={[24, 24]} align="middle">
           <Col xs={24} md={12}>
@@ -1352,7 +1352,7 @@ const ReportsPage: React.FC<ReportsPageProps> = ({ defaultReport }) => {
           border: "1px solid #f0f0f0",
           boxShadow: "0 1px 3px rgba(0,0,0,0.02)",
         }}
-        bodyStyle={{ padding: "14px 18px" }}
+        styles={{ body: { padding: "14px 18px" } }}
       >
         <Row gutter={[16, 16]} align="middle" justify="space-between">
           <Col xs={24} sm={12} md={8} lg={6}>
@@ -1432,7 +1432,7 @@ const ReportsPage: React.FC<ReportsPageProps> = ({ defaultReport }) => {
           border: "1px solid #f0f0f0",
           boxShadow: "0 1px 3px rgba(0,0,0,0.02)",
         }}
-        bodyStyle={{ padding: "20px" }}
+        styles={{ body: { padding: "20px" } }}
       >
         <Tabs
           activeKey={activeTab}

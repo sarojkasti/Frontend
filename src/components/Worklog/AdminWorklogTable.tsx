@@ -782,7 +782,7 @@ const AdminWorklogTable = ({ headerControls }: { headerControls?: React.ReactNod
   };
 
   return (
-    <Card className="text-xs" style={{ padding: '0' }} bodyStyle={{ padding: '8px' }}>
+    <Card className="text-xs" style={{ padding: '0' }} styles={{ body: { padding: '8px' } }}>
       <style>
         {`
           /* Scoped styles for admin worklog table only */
@@ -1113,7 +1113,7 @@ const AdminWorklogTable = ({ headerControls }: { headerControls?: React.ReactNod
         okText="Reject"
         okButtonProps={{ danger: true }}
         width={300}
-        bodyStyle={{ padding: '12px' }}
+        styles={{ body: { padding: '12px' } }}
         wrapClassName="admin-worklog-table"
       >
         <TextArea
@@ -1134,7 +1134,7 @@ const AdminWorklogTable = ({ headerControls }: { headerControls?: React.ReactNod
         okButtonProps={{ danger: true }}
         confirmLoading={isBulkRejectPending}
         width={320}
-        bodyStyle={{ padding: '12px' }}
+        styles={{ body: { padding: '12px' } }}
         wrapClassName="admin-worklog-table"
       >
         <TextArea

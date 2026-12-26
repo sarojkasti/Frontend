@@ -16,7 +16,9 @@ import {
   AccessScope,
   CatalogModule,
   ModuleAttributesMap,
+  OWNERSHIP_OPTIONS,
   OverrideEffect,
+  OwnershipRule,
   SCOPE_OPTIONS,
   getScopeLabel
 } from '@/lib/permissions/permissionCatalog';
@@ -60,9 +62,19 @@ const PartialAttributesDrawer = ({
 
   const moduleAttrs = attributes?.[module.key] || {};
   const roleAttrs = inheritedAttributes?.[module.key] || {};
-  const hasAttributesConfig = module.supportsScope || module.attributes.length > 0;
+  const hasAttributesConfig =
+    module.supportsScope ||
+    module.attributes.length > 0 ||
+    (module.editableFields && module.editableFields.length > 0);
   const currentScope: AccessScope | undefined =
     moduleAttrs.scope ?? roleAttrs.scope ?? (mode === 'role' ? 'assigned' : undefined);
+  const currentOwnership: OwnershipRule =
+    moduleAttrs.ownership ?? roleAttrs.ownership ?? 'any';
+  const currentEditableFields: string[] = Array.isArray(moduleAttrs.editableFields)
+    ? moduleAttrs.editableFields
+    : Array.isArray(roleAttrs.editableFields)
+    ? roleAttrs.editableFields
+    : [];
   const isScopeOverridden =
     mode === 'user' &&
     moduleAttrs.scope !== undefined &&
@@ -372,6 +384,94 @@ const PartialAttributesDrawer = ({
                         aria-label={attr.label}
                       />
                     </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {module.supportsScope && (
+            <section>
+              <div className="mb-2.5">
+                <h4 className="text-sm font-semibold text-[#111827] m-0">
+                  Edit Ownership Condition
+                </h4>
+                <p className="text-xs text-slate-500 m-0 mt-0.5">
+                  Restrict edits based on who created or owns the record.
+                </p>
+              </div>
+              <Radio.Group
+                value={currentOwnership}
+                onChange={(e) =>
+                  onUpdateAttribute(module.key, 'ownership', e.target.value)
+                }
+                className="w-full"
+              >
+                <div className="grid grid-cols-1 gap-2">
+                  {OWNERSHIP_OPTIONS.map((opt) => (
+                    <label
+                      key={opt.value}
+                      className={`flex items-start gap-3 px-3.5 py-2.5 rounded-lg border cursor-pointer transition-colors ${
+                        currentOwnership === opt.value
+                          ? 'border-[#0c66e4] bg-blue-50/40'
+                          : 'border-slate-200 hover:bg-[#fafafa]'
+                      }`}
+                    >
+                      <Radio value={opt.value} className="mt-0.5" />
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-[#111827]">
+                          {opt.label}
+                        </div>
+                        <div className="text-xs text-slate-500">{opt.description}</div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </Radio.Group>
+            </section>
+          )}
+
+          {module.editableFields && module.editableFields.length > 0 && (
+            <section>
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <div>
+                  <h4 className="text-sm font-semibold text-[#111827] m-0">
+                    Editable Fields
+                  </h4>
+                  <p className="text-xs text-slate-500 m-0 mt-0.5">
+                    Leave unchecked to allow all fields, or select specific fields to restrict edits.
+                  </p>
+                </div>
+                {currentEditableFields.length > 0 && (
+                  <Button
+                    size="small"
+                    type="text"
+                    className="text-xs text-slate-500 hover:text-[#0c66e4]"
+                    onClick={() => onUpdateAttribute(module.key, 'editableFields', [])}
+                  >
+                    Allow all
+                  </Button>
+                )}
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white p-3 grid grid-cols-2 gap-2">
+                {module.editableFields.map((field) => {
+                  const isChecked = currentEditableFields.includes(field.key);
+                  return (
+                    <label
+                      key={field.key}
+                      className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-[#fafafa] cursor-pointer text-sm text-[#1f2937]"
+                    >
+                      <Checkbox
+                        checked={isChecked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? Array.from(new Set([...currentEditableFields, field.key]))
+                            : currentEditableFields.filter((f) => f !== field.key);
+                          onUpdateAttribute(module.key, 'editableFields', next);
+                        }}
+                      />
+                      <span>{field.label}</span>
+                    </label>
                   );
                 })}
               </div>

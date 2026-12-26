@@ -253,7 +253,7 @@ export const ReportFilterControls: React.FC<ReportFilterControlsProps> = ({
         boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)",
         border: "1px solid #e2e8f0",
       }}
-      bodyStyle={{ padding: "20px 24px" }}
+      styles={{ body: { padding: "20px 24px" } }}
     >
       {/* 1. Report Type Picker */}
       {!hideReportTypePicker && (

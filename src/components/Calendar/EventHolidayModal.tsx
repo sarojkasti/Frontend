@@ -56,7 +56,7 @@ const EventHolidayModal: React.FC<EventHolidayModalProps> = ({
       onCancel={onCancel}
       footer={null}
       width={700}
-      bodyStyle={{ maxHeight: '70vh', overflowY: 'auto' }}
+      styles={{ body: { maxHeight: '70vh', overflowY: 'auto' } }}
     >
       <div className="space-y-6">
         {/* Holidays Section */}

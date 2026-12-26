@@ -758,7 +758,7 @@ const ClientReportsAdmin: React.FC = () => {
         }}
         footer={null}
         width={isMobile ? '95vw' : 1100}
-        bodyStyle={{ overflow: "hidden" }}
+        styles={{ body: { overflow: "hidden" } }}
       >
         <Form
           form={form}
@@ -978,7 +978,7 @@ const ClientReportsAdmin: React.FC = () => {
         }}
         footer={null}
         width={isMobile ? '95vw' : 1100}
-        bodyStyle={{ overflow: "hidden" }}
+        styles={{ body: { overflow: "hidden" } }}
       >
         <Form
           form={editForm}

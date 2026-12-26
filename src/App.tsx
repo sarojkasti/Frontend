@@ -1,6 +1,6 @@
-import { ConfigProvider, App as AntdApp } from "antd";
+import { ConfigProvider, App as AntdApp, Spin } from "antd";
 import "antd/dist/reset.css";
-import React, { useEffect } from "react";
+import React, { Suspense, useEffect } from "react";
 import { useNavigate, useRoutes, useLocation } from "react-router-dom";
 import Router from "./routes";
 import { useSession } from "./context/SessionContext";
@@ -74,7 +74,17 @@ const AppContent: React.FC = () => {
     }
   }, [isAuthenticated, isClientAuthenticated, isClientLoading, loading, navigate, location.pathname]);
 
-  return routes;
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <Spin size="large" />
+        </div>
+      }
+    >
+      {routes}
+    </Suspense>
+  );
 };
 
 const App: React.FC = () => {

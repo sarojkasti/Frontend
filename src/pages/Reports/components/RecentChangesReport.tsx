@@ -402,7 +402,7 @@ export const RecentChangesReport: React.FC<RecentChangesReportProps> = ({
       <Card
         size="small"
         className="mb-4 rounded-xl border border-slate-200 shadow-2xs"
-        bodyStyle={{ padding: "14px 16px" }}
+        styles={{ body: { padding: "14px 16px" } }}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Left: Quick Timeframe Presets */}
@@ -470,7 +470,7 @@ export const RecentChangesReport: React.FC<RecentChangesReportProps> = ({
       {/* Main Tabbed Report Content */}
       <Card
         className="rounded-xl border border-slate-200 shadow-2xs"
-        bodyStyle={{ padding: "16px" }}
+        styles={{ body: { padding: "16px" } }}
       >
         <Spin spinning={isLoading}>
           <Tabs

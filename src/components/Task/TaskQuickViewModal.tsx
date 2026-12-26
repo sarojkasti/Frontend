@@ -156,7 +156,7 @@ export const TaskQuickViewModal: React.FC<TaskQuickViewModalProps> = ({
         </div>
 
         {/* Task Hierarchy & Project Location */}
-        <Card size="small" className="bg-slate-50 border-slate-200" bodyStyle={{ padding: "10px 14px" }}>
+        <Card size="small" className="bg-slate-50 border-slate-200" styles={{ body: { padding: "10px 14px" } }}>
           <div className="flex items-center gap-4 flex-wrap text-xs text-slate-600">
             {projectName && (
               <div className="flex items-center gap-1.5">

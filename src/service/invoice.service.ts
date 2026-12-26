@@ -1,9 +1,4 @@
-import axios from "axios";
-
-const getBackendURI = () =>
-  import.meta.env.VITE_BACKEND_URI || "http://localhost:7777";
-
-axios.defaults.withCredentials = true;
+import apiClient from "@/lib/apiClient";
 
 export interface InvoiceLineItem {
   id?: string;
@@ -60,11 +55,11 @@ export interface InvoiceSummary {
 
 export const invoiceService = {
   async list(params?: { status?: string; customerId?: string }): Promise<InvoiceRecord[]> {
-    const { data } = await axios.get(`${getBackendURI()}/billing/invoices`, { params });
+    const { data } = await apiClient.get("/billing/invoices", { params });
     return data;
   },
   async summary(): Promise<InvoiceSummary> {
-    const { data } = await axios.get(`${getBackendURI()}/billing/invoices/summary`);
+    const { data } = await apiClient.get("/billing/invoices/summary");
     return data;
   },
   async create(payload: {
@@ -78,7 +73,7 @@ export const invoiceService = {
     notes?: string;
     lineItems: Array<{ description: string; quantity: number; rate: number }>;
   }) {
-    const { data } = await axios.post(`${getBackendURI()}/billing/invoices`, payload);
+    const { data } = await apiClient.post("/billing/invoices", payload);
     return data;
   },
   async recordPayment(
@@ -91,21 +86,21 @@ export const invoiceService = {
       notes?: string;
     }
   ) {
-    const { data } = await axios.post(
-      `${getBackendURI()}/billing/invoices/${invoiceId}/payments`,
+    const { data } = await apiClient.post(
+      `/billing/invoices/${invoiceId}/payments`,
       payload
     );
     return data;
   },
   async updateStatus(invoiceId: string, status: "draft" | "issued" | "cancelled") {
-    const { data } = await axios.patch(
-      `${getBackendURI()}/billing/invoices/${invoiceId}/status`,
+    const { data } = await apiClient.patch(
+      `/billing/invoices/${invoiceId}/status`,
       { status }
     );
     return data;
   },
   async remove(invoiceId: string) {
-    const { data } = await axios.delete(`${getBackendURI()}/billing/invoices/${invoiceId}`);
+    const { data } = await apiClient.delete(`/billing/invoices/${invoiceId}`);
     return data;
   },
 };

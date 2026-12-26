@@ -253,7 +253,7 @@ const UserDetails = () => {
           border: "1px solid #e2e8f0",
           boxShadow: "0 2px 10px rgba(0,0,0,0.02)"
         }}
-        bodyStyle={{ padding: "20px" }}
+        styles={{ body: { padding: "20px" } }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <div>
@@ -274,7 +274,7 @@ const UserDetails = () => {
             "0%": "#108ee9",
             "100%": "#87d068",
           }}
-          strokeWidth={10}
+          size={["100%", 10]}
           style={{ marginBottom: 16 }}
         />
 
@@ -315,7 +315,7 @@ const UserDetails = () => {
           border: "1px solid #e2e8f0",
           boxShadow: "0 2px 10px rgba(0,0,0,0.02)"
         }}
-        bodyStyle={{ padding: "20px" }}
+        styles={{ body: { padding: "20px" } }}
       >
         <Tabs
           activeKey={activeTab}
