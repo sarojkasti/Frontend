@@ -1,5 +1,5 @@
-import React from "react";
-import { Card, Col, Row, Tag, Typography } from "antd";
+import React, { useMemo, useState } from "react";
+import { Input, Empty } from "antd";
 import { useNavigate } from "react-router-dom";
 import {
   SafetyCertificateOutlined,
@@ -19,15 +19,28 @@ import {
   PhoneOutlined,
   ReadOutlined,
   ApiOutlined,
+  AppstoreOutlined,
+  SearchOutlined,
+  RightOutlined,
 } from "@ant-design/icons";
 import { useSession } from "@/context/SessionContext";
+import StickySectionLayout, {
+  StickySectionItem,
+} from "@/components/Layout/StickySectionLayout";
 
-const { Title, Paragraph } = Typography;
+type SettingCategory =
+  | "all"
+  | "access"
+  | "hr"
+  | "projects"
+  | "clients"
+  | "system";
 
 interface SettingItem {
   key: string;
   title: string;
   description: string;
+  category: Exclude<SettingCategory, "all">;
   path?: string;
   icon: React.ReactNode;
   superAdminOnly?: boolean;
@@ -38,127 +51,145 @@ const SETTING_ITEMS: SettingItem[] = [
     key: "role",
     title: "Roles & Permissions",
     description: "Manage user roles and assign granular resource permissions to control access.",
+    category: "access",
     path: "/role",
-    icon: <SafetyCertificateOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
+    icon: <SafetyCertificateOutlined />,
   },
   {
     key: "permission",
     title: "Permissions",
-    description: "View and manage system API endpoints, scopes, and resource-level permissions.",
+    description: "View and manage system capabilities, API endpoints, and resource-level permissions.",
+    category: "access",
     path: "/permission",
-    icon: <KeyOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "workhour",
-    title: "Work Hour Settings",
-    description: "Configure standard work hours for roles and individual users, schedules, and daily thresholds.",
-    path: "/workhour-settings",
-    icon: <ClockCircleOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "holiday",
-    title: "Holiday Management",
-    description: "Manage official company holidays and leave policies. Import annual calendar from CSV.",
-    path: "/holiday",
-    icon: <CalendarOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "leave-types",
-    title: "Leave Types",
-    description: "Configure annual leave categories, maximum quotas, carry-forward limits, and policies.",
-    path: "/leave-types",
-    icon: <ScheduleOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "project",
-    title: "Project Setting",
-    description: "Manage Nature of Work types, short codes, and categorizations for project automation.",
-    path: "/project-setting",
-    icon: <ProjectOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "working-year",
-    title: "Fiscal Year (Working Year)",
-    description: "Configure the fiscal year calendar system (Bhadra 1 start), switch active working years, and manage year boundaries.",
-    path: "/working-year-setting",
-    icon: <CalendarOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "customer",
-    title: "Customer Setting",
-    description: "Manage customer business sizes, business natures, and legal entity classifications.",
-    path: "/customer-setting",
-    icon: <TeamOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "department",
-    title: "Department Management",
-    description: "Create and organize internal organizational departments and assign staff hierarchies.",
-    path: "/department-setting",
-    icon: <ApartmentOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "task-types",
-    title: "Task Type Settings",
-    description: "Manage task types, workflow categories, and templates for the Todo Task module.",
-    path: "/todotask/task-types",
-    icon: <CheckSquareOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "mail",
-    title: "Mail Settings",
-    description: "Configure automated attendance reminder emails, cron schedules, grace periods, and exclusions.",
-    path: "/mail-settings",
-    icon: <MailOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "client-report-doc-types",
-    title: "Client Report Document Types",
-    description: "Manage document templates and categories for client-facing status and billing reports.",
-    path: "/client-report-document-types",
-    icon: <FileTextOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "notifications",
-    title: "Notification Settings",
-    description: "Test push & in-app alerts, target specific users & devices, and inspect active web push subscriptions.",
-    path: "/notification-settings",
-    icon: <BellOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "phonebook-categories",
-    title: "Phonebook Categories",
-    description: "Add and organize categories for shared and personal phonebook numbers.",
-    path: "/phonebook-categories",
-    icon: <PhoneOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
-  },
-  {
-    key: "training-categories",
-    title: "LMS Course Categories",
-    description: "Add and manage categories for self-paced LMS training courses.",
-    path: "/training-categories",
-    icon: <ReadOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
+    icon: <KeyOutlined />,
   },
   {
     key: "mcp-server",
     title: "MCP Server & AI Access",
     description:
       "Super Admin only: manage API keys, OAuth 2.1 clients, scopes, and full AI audit logs for MCP connections.",
+    category: "access",
     path: "/mcp-settings",
-    icon: <ApiOutlined style={{ fontSize: 20, color: "#0c66e4" }} />,
+    icon: <ApiOutlined />,
     superAdminOnly: true,
+  },
+  {
+    key: "workhour",
+    title: "Work Hour Settings",
+    description: "Configure standard work hours for roles and individual users, schedules, and daily thresholds.",
+    category: "hr",
+    path: "/workhour-settings",
+    icon: <ClockCircleOutlined />,
+  },
+  {
+    key: "holiday",
+    title: "Holiday Management",
+    description: "Manage official company holidays and leave policies. Import annual calendar from CSV.",
+    category: "hr",
+    path: "/holiday",
+    icon: <CalendarOutlined />,
+  },
+  {
+    key: "leave-types",
+    title: "Leave Types",
+    description: "Configure annual leave categories, maximum quotas, carry-forward limits, and policies.",
+    category: "hr",
+    path: "/leave-types",
+    icon: <ScheduleOutlined />,
+  },
+  {
+    key: "department",
+    title: "Department Management",
+    description: "Create and organize internal organizational departments and assign staff hierarchies.",
+    category: "hr",
+    path: "/department-setting",
+    icon: <ApartmentOutlined />,
+  },
+  {
+    key: "project",
+    title: "Project Setting",
+    description: "Manage Nature of Work types, short codes, and categorizations for project automation.",
+    category: "projects",
+    path: "/project-setting",
+    icon: <ProjectOutlined />,
+  },
+  {
+    key: "working-year",
+    title: "Fiscal Year (Working Year)",
+    description: "Configure the fiscal year calendar system, switch active working years, and manage boundaries.",
+    category: "projects",
+    path: "/working-year-setting",
+    icon: <CalendarOutlined />,
+  },
+  {
+    key: "task-types",
+    title: "Task Type Settings",
+    description: "Manage task types, workflow categories, and templates for the Todo Task module.",
+    category: "projects",
+    path: "/todotask/task-types",
+    icon: <CheckSquareOutlined />,
+  },
+  {
+    key: "training-categories",
+    title: "LMS Course Categories",
+    description: "Add and manage categories for self-paced LMS training courses.",
+    category: "projects",
+    path: "/training-categories",
+    icon: <ReadOutlined />,
+  },
+  {
+    key: "customer",
+    title: "Customer Setting",
+    description: "Manage customer business sizes, business natures, and legal entity classifications.",
+    category: "clients",
+    path: "/customer-setting",
+    icon: <TeamOutlined />,
+  },
+  {
+    key: "client-report-doc-types",
+    title: "Client Report Document Types",
+    description: "Manage document templates and categories for client-facing status and billing reports.",
+    category: "clients",
+    path: "/client-report-document-types",
+    icon: <FileTextOutlined />,
+  },
+  {
+    key: "phonebook-categories",
+    title: "Phonebook Categories",
+    description: "Add and organize categories for shared and personal phonebook numbers.",
+    category: "clients",
+    path: "/phonebook-categories",
+    icon: <PhoneOutlined />,
+  },
+  {
+    key: "mail",
+    title: "Mail Settings",
+    description: "Configure automated attendance reminder emails, cron schedules, grace periods, and exclusions.",
+    category: "clients",
+    path: "/mail-settings",
+    icon: <MailOutlined />,
+  },
+  {
+    key: "notifications",
+    title: "Notification Settings",
+    description: "Test push & in-app alerts, target specific users & devices, and inspect active subscriptions.",
+    category: "system",
+    path: "/notification-settings",
+    icon: <BellOutlined />,
   },
   {
     key: "general",
     title: "General Settings",
-    description: "Advanced portal preferences, theme configurations, attachments limits, and approval workflows.",
-    icon: <SettingOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
+    description: "Advanced portal preferences, theme configurations, attachment limits, and approval workflows.",
+    category: "system",
+    icon: <SettingOutlined />,
   },
   {
     key: "instance",
     title: "Instance Configuration",
     description: "Instance regions, sites, operational hours, holiday groups, currency, and organization parameters.",
-    icon: <ControlOutlined style={{ fontSize: 20, color: "#1677ff" }} />,
+    category: "system",
+    icon: <ControlOutlined />,
   },
 ];
 
@@ -166,96 +197,127 @@ const Setting: React.FC = () => {
   const navigate = useNavigate();
   const { permissionChecker } = useSession();
   const isStrictSuperAdmin = permissionChecker?.isStrictSuperAdmin?.() ?? false;
+  const [activeCategory, setActiveCategory] = useState<SettingCategory>("all");
+  const [search, setSearch] = useState("");
 
-  const visibleItems = SETTING_ITEMS.filter(
-    (item) => !item.superAdminOnly || isStrictSuperAdmin
+  const visibleItems = useMemo(
+    () =>
+      SETTING_ITEMS.filter((item) => !item.superAdminOnly || isStrictSuperAdmin),
+    [isStrictSuperAdmin]
   );
 
-  return (
-    <div className="w-full">
-      <div className="mb-6">
-        <Title level={3} style={{ margin: 0, fontWeight: 700 }}>
-          System Settings
-        </Title>
-        <Paragraph className="text-gray-500 !mb-0 mt-1">
-          Manage system configurations, user permissions, workflows, notifications, and organizational policies.
-        </Paragraph>
-      </div>
+  const sections: StickySectionItem[] = useMemo(() => {
+    const countFor = (cat: SettingCategory) =>
+      cat === "all"
+        ? visibleItems.length
+        : visibleItems.filter((i) => i.category === cat).length;
 
-      <Row gutter={[16, 16]}>
-        {visibleItems.map((item) => {
-          const isClickable = Boolean(item.path);
-          return (
-            <Col key={item.key} xs={24} sm={12} md={8} lg={6}>
-              <Card
-                role={isClickable ? "button" : undefined}
-                tabIndex={isClickable ? 0 : undefined}
-                aria-label={isClickable ? `Open ${item.title}` : item.title}
-                onKeyDown={(e) => {
-                  if (isClickable && item.path && (e.key === "Enter" || e.key === " ")) {
-                    e.preventDefault();
-                    navigate(item.path);
-                  }
-                }}
-                className={`h-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                  isClickable ? "hover:border-blue-400 hover:shadow-sm cursor-pointer" : "opacity-75"
-                }`}
-                onClick={() => {
-                  if (item.path) {
-                    navigate(item.path);
-                  }
-                }}
-                hoverable={isClickable}
-                styles={{
-                  body: {
-                    padding: "20px",
-                    display: "flex",
-                    flexDirection: "column",
-                    height: "100%",
-                  },
-                }}
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div
-                    style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 8,
-                      background: "#f0f5ff",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                    }}
-                  >
-                    {item.icon}
-                  </div>
-                  {item.superAdminOnly && (
-                    <Tag color="blue" style={{ margin: 0 }}>
-                      Super Admin
-                    </Tag>
-                  )}
-                </div>
-                <Title level={4} style={{ fontSize: 16, marginBottom: 8, color: "#1f2937" }}>
-                  {item.title}
-                </Title>
-                <Paragraph
-                  style={{
-                    fontSize: 13,
-                    color: "#6b7280",
-                    marginBottom: 0,
-                    flexGrow: 1,
-                    lineHeight: 1.5,
+    return [
+      { key: "all", label: "All Settings", icon: <AppstoreOutlined />, badge: countFor("all") },
+      { key: "access", label: "Access & Security", icon: <SafetyCertificateOutlined />, badge: countFor("access") },
+      { key: "hr", label: "HR & Attendance", icon: <ClockCircleOutlined />, badge: countFor("hr") },
+      { key: "projects", label: "Projects & Tasks", icon: <ProjectOutlined />, badge: countFor("projects") },
+      { key: "clients", label: "Clients & Mail", icon: <TeamOutlined />, badge: countFor("clients") },
+      { key: "system", label: "System", icon: <SettingOutlined />, badge: countFor("system") },
+    ];
+  }, [visibleItems]);
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return visibleItems.filter((item) => {
+      if (activeCategory !== "all" && item.category !== activeCategory) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q)
+      );
+    });
+  }, [visibleItems, activeCategory, search]);
+
+  return (
+    <StickySectionLayout
+      sections={sections}
+      activeKey={activeCategory}
+      onChange={(k) => setActiveCategory(k as SettingCategory)}
+      wrapContentCard={false}
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <Input
+            allowClear
+            prefix={<SearchOutlined className="text-slate-400" />}
+            placeholder="Search settings..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full sm:max-w-sm"
+            aria-label="Search settings"
+          />
+          <span className="text-xs text-slate-400">
+            {filteredItems.length} configuration{filteredItems.length === 1 ? "" : "s"}
+          </span>
+        </div>
+
+        {filteredItems.length === 0 ? (
+          <div className="rounded-lg border border-slate-200 bg-white p-10">
+            <Empty description="No matching settings found" />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {filteredItems.map((item) => {
+              const isClickable = Boolean(item.path);
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  disabled={!isClickable}
+                  aria-label={isClickable ? `Open ${item.title}` : item.title}
+                  onClick={() => {
+                    if (item.path) navigate(item.path);
                   }}
+                  className={`group rounded-lg border border-slate-200 bg-white p-4 text-left flex flex-col justify-between gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0c66e4] ${
+                    isClickable
+                      ? "cursor-pointer hover:border-[#0c66e4]/50"
+                      : "opacity-65 cursor-default"
+                  }`}
                 >
-                  {item.description}
-                </Paragraph>
-              </Card>
-            </Col>
-          );
-        })}
-      </Row>
-    </div>
+                  <div className="flex items-start justify-between gap-3 w-full">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="w-9 h-9 rounded-lg bg-slate-100 group-hover:bg-blue-50 text-[#0c66e4] flex items-center justify-center text-base shrink-0 transition-colors">
+                        {item.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-[#111827] leading-snug">
+                            {item.title}
+                          </span>
+                          {item.superAdminOnly && (
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-50 text-[#0c66e4]">
+                              Super Admin
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500 m-0 mt-1 leading-relaxed">
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+                    {isClickable ? (
+                      <RightOutlined className="text-[10px] text-slate-300 group-hover:text-[#0c66e4] mt-1 shrink-0 transition-colors" />
+                    ) : (
+                      <span className="text-[10px] text-slate-400 shrink-0 mt-1">
+                        Soon
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </StickySectionLayout>
   );
 };
 

@@ -5,6 +5,7 @@ import { Button, Drawer, Menu } from "antd";
 import { MenuFoldOutlined } from "@ant-design/icons";
 import { useEffect } from "react";
 import useIsMobile from "@/hooks/useIsMobile";
+import { useSession } from "@/context/SessionContext";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -22,6 +23,21 @@ const Sidebar = ({
   const navigate = useNavigate();
   const location = useLocation();
   const { isMobile } = useIsMobile();
+  const { isProfilePending, profile } = useSession();
+  const showSkeleton = isProfilePending && !profile;
+
+  const renderSkeletonItems = (compact = false) => (
+    <div className="p-3 flex flex-col gap-2" aria-label="Loading navigation menu">
+      {Array.from({ length: 8 }).map((_, idx) => (
+        <div
+          key={idx}
+          className={`h-9 rounded-md bg-slate-100 animate-pulse ${
+            compact ? "w-10 mx-auto" : "w-full"
+          }`}
+        />
+      ))}
+    </div>
+  );
 
   // Auto-close sidebar on route change (mobile only)
   useEffect(() => {
@@ -75,14 +91,18 @@ const Sidebar = ({
             aria-label="Collapse sidebar"
           />
         </div>
-        <Menu
-          onClick={handleChangePage}
-          theme="light"
-          mode="inline"
-          selectedKeys={[location.pathname]}
-          items={menuItems}
-          className="border-r-0"
-        />
+        {showSkeleton ? (
+          renderSkeletonItems(false)
+        ) : (
+          <Menu
+            onClick={handleChangePage}
+            theme="light"
+            mode="inline"
+            selectedKeys={[location.pathname]}
+            items={menuItems}
+            className="border-r-0"
+          />
+        )}
       </Drawer>
     );
   }
@@ -101,13 +121,17 @@ const Sidebar = ({
         maxHeight: "calc(100vh - 64px)",
       }}
     >
-      <Menu
-        onClick={handleChangePage}
-        selectedKeys={[location.pathname]}
-        items={menuItems}
-        className="h-full"
-        mode="inline"
-      />
+      {showSkeleton ? (
+        renderSkeletonItems(collapsed)
+      ) : (
+        <Menu
+          onClick={handleChangePage}
+          selectedKeys={[location.pathname]}
+          items={menuItems}
+          className="h-full"
+          mode="inline"
+        />
+      )}
     </Sider>
   );
 };

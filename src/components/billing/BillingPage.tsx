@@ -100,21 +100,42 @@ const BillingPage = () => {
   ];
 
   return (
-    <div>
-      <Card>
-        <Tabs 
-          defaultActiveKey="1" 
-          items={items} 
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+          <div className="text-xs text-slate-500">Active</div>
+          <div className="text-xl font-semibold text-[#111827] mt-0.5">
+            {activeBillings?.length ?? 0}
+          </div>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+          <div className="text-xs text-slate-500">Suspended</div>
+          <div className="text-xl font-semibold text-[#111827] mt-0.5">
+            {suspendedBillings?.length ?? 0}
+          </div>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+          <div className="text-xs text-slate-500">Archived</div>
+          <div className="text-xl font-semibold text-[#111827] mt-0.5">
+            {archivedBillings?.length ?? 0}
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-slate-200 bg-white px-4 py-2">
+        <Tabs
+          defaultActiveKey="1"
+          items={items}
           tabBarExtraContent={
             <div className="flex items-center gap-2">
               {columnCustomizer}
               <Button type="primary" icon={<PlusOutlined />} onClick={() => showModal()}>
-                Add Billing Entity
+                Add Billing
               </Button>
             </div>
           }
         />
-      </Card>
+      </div>
 
       {isModalOpen && (
         <Modal

@@ -175,11 +175,15 @@ const TrainingPage: React.FC = () => {
         },
       ];
 
+  const effectiveActiveTab = tabItems.some((t) => t.key === activeTab)
+    ? activeTab
+    : tabItems[0]?.key;
+
   return (
     <div className="w-full">
       <Card styles={{ body: { padding: isMobile ? "10px" : "14px 16px" } }}>
         <Tabs
-          activeKey={activeTab}
+          activeKey={effectiveActiveTab}
           onChange={setActiveTab}
           items={tabItems}
           size="middle"

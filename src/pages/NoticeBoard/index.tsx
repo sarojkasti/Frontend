@@ -32,7 +32,7 @@ const NoticeBoardPage = () => {
     <div className="relative min-h-[400px]">
       <Space direction="vertical" style={{ width: "100%" }} size="large">
         <Card
-          title={<Title level={isMobile ? 4 : 3} style={{ margin: 0 }}>Notice Board</Title>}
+          title={null}
           extra={
             !isMobile &&
             showAdminButtons && (

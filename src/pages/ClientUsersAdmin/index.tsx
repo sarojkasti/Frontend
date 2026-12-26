@@ -454,7 +454,7 @@ const ClientUsersAdmin: React.FC = () => {
   };
 
   return (
-    <div className="p-4 relative min-h-[400px]">
+    <div className="relative min-h-[400px]">
       <div className="flex justify-between items-center mb-6 flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <Button

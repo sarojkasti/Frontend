@@ -10,6 +10,7 @@ import AttendenceTable, {
 } from '@/components/Attendence/AttendenceTable';
 import { useColumnVisibility } from '@/components/Table';
 import AttendanceExportPage from '@/components/Attendence/AttendanceExportPage';
+import AttendanceAnalyticsPanel from '@/components/Attendence/AttendanceAnalyticsPanel';
 import { useSession } from '@/context/SessionContext';
 import { useUser } from '@/hooks/user/useUser';
 import { useDateWiseAllUsersAttendence } from '@/hooks/attendence/useDateWiseAllUsersAttendence';
@@ -18,7 +19,7 @@ import { useGetMyAttendence } from '@/hooks/attendence/useGetMyAttendence';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import './Attendence.css';
 
-type AttendanceViewMode = 'my' | 'all-today' | 'date-wise' | 'by-user';
+type AttendanceViewMode = 'my' | 'all-today' | 'analytics' | 'date-wise' | 'by-user';
 
 const extractRows = (data: any): any[] => {
   if (Array.isArray(data)) return data;
@@ -132,26 +133,6 @@ const Attendence = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-[#111827] m-0">Attendance</h1>
-          <p className="text-xs text-slate-500 m-0 mt-0.5">
-            Track daily check-ins, active staff, and missing check-outs.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            icon={<DownloadOutlined />}
-            onClick={() => setIsExportViewOpen(true)}
-          >
-            Export
-          </Button>
-          {columnCustomizer}
-        </div>
-      </div>
-
       {/* Minimal 4-Card Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {summaryCards.map((card) => (
@@ -170,9 +151,9 @@ const Attendence = () => {
         ))}
       </div>
 
-      {/* Main Table Card with Single-Row Toolbar */}
+      {/* Main Card with Single-Row Toolbar (No Redundant Title) */}
       <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="p-4 border-b border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             {isSuperUser && (
               <Segmented
@@ -186,6 +167,7 @@ const Attendence = () => {
                 }}
                 options={[
                   { value: 'all-today', label: 'Today' },
+                  { value: 'analytics', label: 'Analytics' },
                   { value: 'date-wise', label: 'By Date' },
                   { value: 'by-user', label: 'By Staff' },
                   { value: 'my', label: 'My Logs' }
@@ -219,19 +201,38 @@ const Attendence = () => {
             )}
           </div>
 
-          <Input
-            allowClear
-            prefix={<SearchOutlined className="text-slate-400" />}
-            placeholder="Search staff, date, or remark..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full lg:w-64"
-            aria-label="Search attendance"
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            {viewMode !== 'analytics' && (
+              <Input
+                allowClear
+                prefix={<SearchOutlined className="text-slate-400" />}
+                placeholder="Search staff, date, or remark..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full sm:w-56"
+                aria-label="Search attendance"
+              />
+            )}
+            <Button
+              icon={<DownloadOutlined />}
+              onClick={() => setIsExportViewOpen(true)}
+            >
+              Export
+            </Button>
+            {columnCustomizer}
+          </div>
         </div>
 
         <div className="p-4 overflow-x-auto">
-          {viewMode === 'all-today' && isSuperUser ? (
+          {viewMode === 'analytics' && isSuperUser ? (
+            <AttendanceAnalyticsPanel
+              attendanceRows={
+                selectedDate ? extractRows(dateWiseAttendance) : extractRows(todayData)
+              }
+              activeUsers={sortedUsers}
+              dateLabel={selectedDate || 'Today'}
+            />
+          ) : viewMode === 'all-today' && isSuperUser ? (
             <AttendenceTable
               viewType="today-all"
               searchQuery={searchQuery}
