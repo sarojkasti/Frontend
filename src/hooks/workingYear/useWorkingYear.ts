@@ -13,21 +13,23 @@ import {
 } from "@/service/workingYear.service";
 import { WorkingYearType, WorkingYearConfigType } from "@/types/workingYear";
 
-export const useWorkingYears = () => {
+export const useWorkingYears = (enabled = true) => {
   return useQuery<WorkingYearType[]>({
     queryKey: ["working-years"],
     queryFn: getWorkingYears,
     staleTime: 15 * 60 * 1000,
-    refetchOnWindowFocus: false
+    refetchOnWindowFocus: false,
+    enabled,
   });
 };
 
-export const useCurrentWorkingYear = () => {
+export const useCurrentWorkingYear = (enabled = true) => {
   return useQuery<WorkingYearType>({
     queryKey: ["current-working-year"],
     queryFn: getCurrentWorkingYear,
     staleTime: 15 * 60 * 1000,
-    refetchOnWindowFocus: false
+    refetchOnWindowFocus: false,
+    enabled,
   });
 };
 

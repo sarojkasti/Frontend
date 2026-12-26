@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useMemo } from "react";
 import { useWorkingYears, useCurrentWorkingYear } from "@/hooks/workingYear/useWorkingYear";
 import { WorkingYearType } from "@/types/workingYear";
+import { useSession } from "@/context/SessionContext";
 
 interface WorkingYearContextType {
   workingYears: WorkingYearType[];
@@ -40,8 +41,9 @@ export const WorkingYearProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   });
 
-  const { data: serverWorkingYears = [], isLoading: isLoadingList, refetch } = useWorkingYears();
-  const { data: serverCurrentWorkingYear = null, isLoading: isLoadingCurrent } = useCurrentWorkingYear();
+  const { isAuthenticated } = useSession();
+  const { data: serverWorkingYears = [], isLoading: isLoadingList, refetch } = useWorkingYears(Boolean(isAuthenticated));
+  const { data: serverCurrentWorkingYear = null, isLoading: isLoadingCurrent } = useCurrentWorkingYear(Boolean(isAuthenticated));
 
   // Combine server data with instant local cache
   const workingYears = useMemo(() => {

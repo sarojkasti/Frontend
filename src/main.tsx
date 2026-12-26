@@ -6,17 +6,21 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App.tsx";
 import "./index.css";
 import { SessionProvider } from "./context/SessionContext.tsx";
+import ErrorBoundary from "./components/ErrorBoundary.tsx";
 
 // Suppress known upstream Recharts 2.x defaultProps warning in React 18.3+
-const filterDefaultProps = (originalFn: (...args: any[]) => void) => (...args: any[]) => {
-  if (
-    typeof args[0] === "string" &&
-    (args[0].includes("defaultProps will be removed") || args[0].includes("Support for defaultProps"))
-  ) {
-    return;
-  }
-  originalFn(...args);
-};
+const filterDefaultProps =
+  (originalFn: (...args: any[]) => void) =>
+  (...args: any[]) => {
+    if (
+      typeof args[0] === "string" &&
+      (args[0].includes("defaultProps will be removed") ||
+        args[0].includes("Support for defaultProps"))
+    ) {
+      return;
+    }
+    originalFn(...args);
+  };
 console.error = filterDefaultProps(console.error);
 console.warn = filterDefaultProps(console.warn);
 
@@ -31,13 +35,11 @@ const queryClient = new QueryClient({
 });
 
 // Register Service Worker for Background Web Push notifications
-if ('serviceWorker' in navigator && 'PushManager' in window) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/sw.js')
-      .catch((err) => {
-        console.warn('Service Worker registration skipped or failed:', err);
-      });
+if ("serviceWorker" in navigator && "PushManager" in window) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((err) => {
+      console.warn("Service Worker registration skipped or failed:", err);
+    });
   });
 }
 
@@ -47,7 +49,9 @@ createRoot(document.getElementById("root")!).render(
       <IntlProvider locale="en" messages={{}}>
         <BrowserRouter>
           <SessionProvider>
-            <App />
+            <ErrorBoundary>
+              <App />
+            </ErrorBoundary>
           </SessionProvider>
         </BrowserRouter>
       </IntlProvider>

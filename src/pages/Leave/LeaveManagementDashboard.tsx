@@ -48,13 +48,15 @@ interface MonthData {
 export const LeaveManagementDashboard: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { profile, permissions } = useSession();
+  const { profile, permissions, permissionChecker } = useSession();
   const userId = (profile as any)?.id;
 
   const permissionsArr = permissions || [];
   const canApply = permissionsArr.length > 0 ? checkCanApplyForLeave(permissionsArr) : false;
   const canApprove = permissionsArr.length > 0 ? checkHasAnyLeaveApprovalPermission(permissionsArr) : false;
-  const canAllocateLeave = hasPermission(permissionConfig.ALLOCATE_LEAVE);
+  const canAllocateLeave = Boolean(
+    permissionChecker?.isSuperAdmin?.() || permissionChecker?.canAllocateLeave?.()
+  );
 
   // Role check: Only projectmanager, admin, or superadmin can see pending approvals
   const userRole = ((profile as any)?.role?.name || '').toLowerCase().trim();

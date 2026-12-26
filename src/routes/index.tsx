@@ -1,3 +1,4 @@
+import { Navigate } from "react-router-dom";
 import DashboardLayout from "@/components/Layout/DashboardLayout";
 import Attendence from "@/pages/Attendence";
 import Billing from "@/pages/Billing";
@@ -559,6 +560,22 @@ const Router = [
       {
         path: "/notifications",
         element: <NotificationRedirect />,
+      },
+      {
+        path: "/leave",
+        element: <Navigate to="/leave-management" replace />,
+      },
+      {
+        path: "/todo-task",
+        element: <Navigate to="/todotask" replace />,
+      },
+      {
+        path: "/clients",
+        element: <Navigate to="/client" replace />,
+      },
+      {
+        path: "/worklogs",
+        element: <Navigate to="/worklogs-all" replace />,
       },
       {
         path: "/mcp-settings",

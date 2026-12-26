@@ -30,9 +30,10 @@ const { Dragger } = Upload;
 
 interface HolidayTableProps {
   onEdit?: (holiday: HolidayType) => void;
+  readOnly?: boolean;
 }
 
-const HolidayTable: React.FC<HolidayTableProps> = ({ onEdit }) => {
+const HolidayTable: React.FC<HolidayTableProps> = ({ onEdit, readOnly = false }) => {
   const [importModalVisible, setImportModalVisible] = useState(false);
   const [uploading, setUploading] = useState(false);
   
@@ -144,37 +145,41 @@ const HolidayTable: React.FC<HolidayTableProps> = ({ onEdit }) => {
       sortOrder: sortedInfo.columnKey === 'bsDate' && sortedInfo.order,
       render: (bsDate: string) => bsDate || '-'
     },
-    {
-      title: 'Actions',
-      key: 'actions',
-      render: (_: any, record: HolidayType) => (
-        <Space>
-          <Button
-            type="link"
-            icon={<EditOutlined />}
-            onClick={() => onEdit?.(record)}
-            size="small"
-          >
-            Edit
-          </Button>
-          <Popconfirm
-            title="Are you sure you want to delete this holiday?"
-            onConfirm={() => handleDelete(record.id)}
-            okText="Yes"
-            cancelText="No"
-          >
-            <Button
-              type="link"
-              danger
-              icon={<DeleteOutlined />}
-              size="small"
-            >
-              Delete
-            </Button>
-          </Popconfirm>
-        </Space>
-      )
-    }
+    ...(!readOnly
+      ? [
+          {
+            title: 'Actions',
+            key: 'actions',
+            render: (_: any, record: HolidayType) => (
+              <Space>
+                <Button
+                  type="link"
+                  icon={<EditOutlined />}
+                  onClick={() => onEdit?.(record)}
+                  size="small"
+                >
+                  Edit
+                </Button>
+                <Popconfirm
+                  title="Are you sure you want to delete this holiday?"
+                  onConfirm={() => handleDelete(record.id)}
+                  okText="Yes"
+                  cancelText="No"
+                >
+                  <Button
+                    type="link"
+                    danger
+                    icon={<DeleteOutlined />}
+                    size="small"
+                  >
+                    Delete
+                  </Button>
+                </Popconfirm>
+              </Space>
+            ),
+          },
+        ]
+      : []),
   ];
 
   const { visibleColumnKeys, columnCustomizer } = useColumnVisibility({
@@ -208,28 +213,31 @@ const HolidayTable: React.FC<HolidayTableProps> = ({ onEdit }) => {
           </div>
           <Space>
             {columnCustomizer}
-            <Button
-              icon={<UploadOutlined />}
-              onClick={() => setImportModalVisible(true)}
-            >
-              Import CSV
-            </Button>
-            <Button
-              icon={<DownloadOutlined />}
-              onClick={() => {
-                // Download CSV template
-                const csvContent = "date,title,type,description,bsDate\n2024-01-01,New Year,public,New Year's Day,2080-09-17";
-                const blob = new Blob([csvContent], { type: 'text/csv' });
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'holiday_template.csv';
-                a.click();
-                window.URL.revokeObjectURL(url);
-              }}
-            >
-              Template
-            </Button>
+            {!readOnly && (
+              <>
+                <Button
+                  icon={<UploadOutlined />}
+                  onClick={() => setImportModalVisible(true)}
+                >
+                  Import CSV
+                </Button>
+                <Button
+                  icon={<DownloadOutlined />}
+                  onClick={() => {
+                    const csvContent = "date,title,type,description,bsDate\n2024-01-01,New Year,public,New Year's Day,2080-09-17";
+                    const blob = new Blob([csvContent], { type: 'text/csv' });
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'holiday_template.csv';
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                  }}
+                >
+                  Template
+                </Button>
+              </>
+            )}
           </Space>
         </div>
       }

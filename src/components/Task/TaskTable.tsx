@@ -176,7 +176,8 @@ const TaskTable = ({
   const [isAssigneeModalVisible, setIsAssigneeModalVisible] = useState(false);
   const [isCompleteAllModalVisible, setIsCompleteAllModalVisible] = useState(false);
   const [selectedCompleteTaskIds, setSelectedCompleteTaskIds] = useState<React.Key[]>([]);
-  const { permissions, profile } = useSession();
+  const { permissions, profile, permissionChecker } = useSession();
+  const canEditTasks = Boolean(permissionChecker?.canEditTask?.());
   const [searchText, setSearchText] = useState("");
   const [searchedColumn, setSearchedColumn] = useState("");
   const [sortedInfo, setSortedInfo] = useState<any>({
@@ -1963,12 +1964,16 @@ const TaskTable = ({
 
             {!isMobile && (
               <>
-                <Button type="primary" onClick={handleSetDueDate} disabled={selectedRowKeys.length === 0}>
-                  Set Due Date
-                </Button>
-                <Button type="primary" onClick={handleAssign} disabled={selectedRowKeys.length === 0}>
-                  Assign
-                </Button>
+                {canEditTasks && (
+                  <>
+                    <Button type="primary" onClick={handleSetDueDate} disabled={selectedRowKeys.length === 0}>
+                      Set Due Date
+                    </Button>
+                    <Button type="primary" onClick={handleAssign} disabled={selectedRowKeys.length === 0}>
+                      Assign
+                    </Button>
+                  </>
+                )}
 
                 {hasCompleteAllPermission && (
                   <Button

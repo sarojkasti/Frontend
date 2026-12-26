@@ -37,9 +37,8 @@ const LeaveRequestModal: React.FC<LeaveRequestModalProps> = ({
   onCancel,
   onSuccess,
 }) => {
-  const { profile } = useSession();
-  const userRole = (profile as any)?.role?.name?.toLowerCase() || '';
-  const isManagerOrAdmin = ['projectmanager', 'manager', 'admin', 'administrator', 'superuser'].includes(userRole);
+  const { permissionChecker } = useSession();
+  const isStrictSuperUser = permissionChecker?.isStrictSuperAdmin?.() ?? false;
 
   const [form] = Form.useForm();
   const [selectionMode, setSelectionMode] = useState<'single' | 'range'>('single');
@@ -480,7 +479,7 @@ const LeaveRequestModal: React.FC<LeaveRequestModalProps> = ({
           }
           rules={[{ required: true, message: "Please select an approver" }]}
           extra={
-            isManagerOrAdmin ? (
+            isStrictSuperUser ? (
               <div className="text-xs text-amber-600 font-medium mt-1">
                 As a superuser, you cannot request leaves.
               </div>

@@ -27,7 +27,7 @@ const LoginPage: React.FC = () => {
           </div>
           <blockquote className="space-y-2 text-center w-full">
             <p className="text-lg">
-              “How about \"Stay Organized, Stay Productive\"? It captures the essence of task management by emphasizing both organization and productivity.”
+              “How about &ldquo;Stay Organized, Stay Productive&rdquo;? It captures the essence of task management by emphasizing both organization and productivity.”
             </p>
             <footer className="text-sm"></footer>
           </blockquote>
