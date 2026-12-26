@@ -1,10 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Card, Input, Tag, Button, Spin, Empty } from 'antd';
-import {
-  SearchOutlined,
-  ArrowRightOutlined,
-  SafetyCertificateOutlined
-} from '@ant-design/icons';
+import { Input, Button, Spin, Empty } from 'antd';
+import { SearchOutlined, ArrowRightOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { usePermission } from '@/hooks/permission/usePermission';
 import {
@@ -49,112 +45,102 @@ const PermissionOverview = () => {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <Card className="rounded-xl border border-slate-200 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <SafetyCertificateOutlined className="text-blue-600 text-lg" />
-              <h2 className="text-lg font-semibold text-slate-900 m-0">
-                System Capabilities Overview
-              </h2>
-            </div>
-            <p className="text-sm text-slate-600 m-0 mt-1 max-w-2xl leading-relaxed">
-              Every backend API permission is grouped below into plain-English business domains and modules. To assign access, configure partial attributes, or set per-user overrides, manage roles or open a user profile.
-            </p>
-          </div>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p className="text-sm text-slate-500 m-0">
+          Permissions are grouped by business module. Manage access under Roles or override per user from their profile.
+        </p>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Input
-              allowClear
-              prefix={<SearchOutlined className="text-slate-400" />}
-              placeholder="Search modules..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-60"
-              aria-label="Search permission modules"
-            />
-            <Button
-              type="primary"
-              icon={<ArrowRightOutlined />}
-              onClick={() => navigate('/role')}
-            >
-              Manage Role Access
-            </Button>
-          </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Input
+            allowClear
+            prefix={<SearchOutlined className="text-slate-400" />}
+            placeholder="Search modules..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-56"
+            aria-label="Search permission modules"
+          />
+          <Button
+            type="primary"
+            icon={<ArrowRightOutlined />}
+            onClick={() => navigate('/role')}
+          >
+            Manage Roles
+          </Button>
         </div>
-      </Card>
+      </div>
 
       {filteredDomains.length === 0 ? (
-        <Card className="rounded-xl border border-slate-200">
+        <div className="rounded-lg border border-slate-200 bg-white p-8">
           <Empty description="No matching modules found" />
-        </Card>
+        </div>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
           {filteredDomains.map((domain) => (
-            <Card
-              key={domain.key}
-              className="rounded-xl border border-slate-200 shadow-sm"
-              title={
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="text-base font-semibold text-slate-900">
-                      {domain.label}
-                    </span>
-                    <span className="ml-2 text-xs font-normal text-slate-500">
-                      {domain.description}
-                    </span>
-                  </div>
-                  <Tag color="blue" className="m-0">
-                    {domain.modules.length} modules · {domain.totalEndpoints} actions
-                  </Tag>
+            <section key={domain.key} className="flex flex-col gap-3">
+              <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-slate-200">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <h2 className="text-sm font-semibold text-[#111827] m-0">
+                    {domain.label}
+                  </h2>
+                  <span className="text-xs text-slate-500">
+                    {domain.description}
+                  </span>
                 </div>
-              }
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {domain.modules.map((mod) => (
-                  <div
-                    key={mod.key}
-                    className="rounded-lg border border-slate-200 bg-slate-50/50 p-4 flex flex-col justify-between gap-3"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-sm font-semibold text-slate-800 m-0 leading-snug">
-                          {mod.label}
-                        </h3>
-                        <Tag color="default" className="m-0 text-xs shrink-0">
-                          {mod.permissions.length}
-                        </Tag>
-                      </div>
-                      <p className="text-xs text-slate-600 m-0 mt-1 leading-relaxed">
-                        {mod.description}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5">
-                      {ACTION_ORDER.filter((k) => mod.buckets[k].length > 0).map(
-                        (k) => (
-                          <Tag key={k} color="geekblue" className="m-0 text-xs">
-                            {ACTION_META[k].shortLabel} ({mod.buckets[k].length})
-                          </Tag>
-                        )
-                      )}
-                      {mod.supportsScope && (
-                        <Tag color="cyan" className="m-0 text-xs">
-                          Scope
-                        </Tag>
-                      )}
-                      {mod.attributes.length > 0 && (
-                        <Tag color="purple" className="m-0 text-xs">
-                          {mod.attributes.length} partial attr
-                          {mod.attributes.length > 1 ? 's' : ''}
-                        </Tag>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                <span className="text-xs text-slate-400 whitespace-nowrap">
+                  {domain.modules.length} modules
+                </span>
               </div>
-            </Card>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                {domain.modules.map((mod) => {
+                  const actionSummary = ACTION_ORDER.filter(
+                    (k) => mod.buckets[k].length > 0
+                  )
+                    .map((k) => ACTION_META[k].shortLabel)
+                    .join(' · ');
+
+                  const extras: string[] = [];
+                  if (mod.supportsScope) extras.push('Scope');
+                  if (mod.attributes.length > 0) {
+                    extras.push(
+                      `${mod.attributes.length} attr${mod.attributes.length > 1 ? 's' : ''}`
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={mod.key}
+                      className="rounded-lg border border-slate-200 bg-white px-4 py-3.5 flex flex-col justify-between gap-2.5 hover:border-slate-300 transition-colors"
+                    >
+                      <div>
+                        <div className="flex items-baseline justify-between gap-2">
+                          <h3 className="text-sm font-medium text-[#111827] m-0">
+                            {mod.label}
+                          </h3>
+                          <span className="text-xs text-slate-400 shrink-0">
+                            {mod.permissions.length}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 m-0 mt-1 leading-relaxed">
+                          {mod.description}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                        <span className="truncate">{actionSummary}</span>
+                        {extras.length > 0 && (
+                          <span className="text-[#0c66e4] font-medium shrink-0">
+                            {extras.join(' · ')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           ))}
         </div>
       )}

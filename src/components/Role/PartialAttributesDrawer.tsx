@@ -4,20 +4,12 @@ import {
   Tabs,
   Checkbox,
   Switch,
-  Tag,
   Button,
   Radio,
   Space,
-  Tooltip,
   Empty
 } from 'antd';
-import {
-  SettingOutlined,
-  UndoOutlined,
-  CheckCircleOutlined,
-  PlusCircleOutlined,
-  MinusCircleOutlined
-} from '@ant-design/icons';
+import { UndoOutlined } from '@ant-design/icons';
 import {
   ACTION_META,
   ACTION_ORDER,
@@ -34,36 +26,17 @@ interface PartialAttributesDrawerProps {
   onClose: () => void;
   module: CatalogModule | null;
   mode: 'role' | 'user';
-  // Role mode state
   activeIds?: Set<string>;
   onTogglePermission?: (permissionId: string, checked: boolean) => void;
   onToggleBucket?: (permissionIds: string[], checked: boolean) => void;
-  // User override mode state
   roleIds?: Set<string>;
   overrideMap?: Map<string, OverrideEffect>;
   onSetOverride?: (permissionId: string, effect: OverrideEffect | null) => void;
-  // Partial attributes state
   attributes: ModuleAttributesMap;
   inheritedAttributes?: ModuleAttributesMap;
   onUpdateAttribute: (moduleKey: string, attrKey: string, value: any) => void;
   onResetModuleAttributes?: (moduleKey: string) => void;
 }
-
-const getMethodBadgeClass = (method?: string) => {
-  switch ((method || '').toUpperCase()) {
-    case 'GET':
-      return 'bg-blue-50 text-blue-700 border-blue-200';
-    case 'POST':
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    case 'PUT':
-    case 'PATCH':
-      return 'bg-amber-50 text-amber-800 border-amber-200';
-    case 'DELETE':
-      return 'bg-rose-50 text-rose-700 border-rose-200';
-    default:
-      return 'bg-slate-50 text-slate-700 border-slate-200';
-  }
-};
 
 const PartialAttributesDrawer = ({
   open,
@@ -98,13 +71,13 @@ const PartialAttributesDrawer = ({
   const tabItems = [
     {
       key: 'actions',
-      label: `Sub-Actions (${module.permissions.length})`,
+      label: `Actions (${module.permissions.length})`,
       children: (
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-slate-600 leading-relaxed m-0">
+          <p className="text-xs text-slate-500 leading-relaxed m-0">
             {mode === 'user'
-              ? 'Fine-tune individual actions for this user. Grant extra actions beyond their role or revoke inherited ones.'
-              : 'Enable only specific actions inside this module to configure partial permissions.'}
+              ? 'Override individual actions for this user. Changes apply immediately on save.'
+              : 'Toggle individual actions to set partial access for this module.'}
           </p>
 
           {ACTION_ORDER.map((actionKey) => {
@@ -124,24 +97,24 @@ const PartialAttributesDrawer = ({
             return (
               <section
                 key={actionKey}
-                className="rounded-xl border border-slate-200 bg-white overflow-hidden"
+                className="rounded-lg border border-slate-200 bg-white overflow-hidden"
                 aria-label={`${meta.label} actions for ${module.label}`}
               >
-                <div className="flex items-center justify-between gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-800">
-                      {meta.label}
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      {enabledCount} of {perms.length} enabled
-                    </div>
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xs font-semibold text-[#111827] uppercase tracking-wide">
+                      {meta.shortLabel}
+                    </span>
+                    <span className="text-xs text-slate-400">
+                      {enabledCount}/{perms.length}
+                    </span>
                   </div>
                   {mode === 'role' && onToggleBucket && (
-                    <Space size="small">
+                    <Space size={4}>
                       <Button
                         size="small"
-                        type="link"
-                        className="px-2"
+                        type="text"
+                        className="text-xs text-slate-600 hover:text-[#0c66e4] px-2"
                         onClick={() =>
                           onToggleBucket(
                             perms.map((p) => p.id.toString()),
@@ -153,9 +126,8 @@ const PartialAttributesDrawer = ({
                       </Button>
                       <Button
                         size="small"
-                        type="link"
-                        danger
-                        className="px-2"
+                        type="text"
+                        className="text-xs text-slate-500 hover:text-rose-600 px-2"
                         onClick={() =>
                           onToggleBucket(
                             perms.map((p) => p.id.toString()),
@@ -186,62 +158,35 @@ const PartialAttributesDrawer = ({
                       return (
                         <div
                           key={id}
-                          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 ${
-                            override === 'allow'
-                              ? 'bg-emerald-50/50'
-                              : override === 'deny'
-                              ? 'bg-rose-50/50'
-                              : ''
-                          }`}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5"
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-medium text-slate-800">
+                              <span className="text-sm text-[#1f2937]">
                                 {perm.description || perm.path}
                               </span>
                               {override === 'allow' && !inRole && (
-                                <Tag
-                                  color="success"
-                                  icon={<PlusCircleOutlined />}
-                                  className="m-0 text-xs"
-                                >
-                                  Extra Grant
-                                </Tag>
+                                <span className="text-[11px] font-medium text-emerald-700">
+                                  + Granted
+                                </span>
                               )}
                               {override === 'deny' && inRole && (
-                                <Tag
-                                  color="error"
-                                  icon={<MinusCircleOutlined />}
-                                  className="m-0 text-xs"
-                                >
-                                  Revoked
-                                </Tag>
-                              )}
-                              {!override && inRole && (
-                                <Tag
-                                  color="default"
-                                  icon={<CheckCircleOutlined />}
-                                  className="m-0 text-xs"
-                                >
-                                  From Role
-                                </Tag>
+                                <span className="text-[11px] font-medium text-rose-700">
+                                  − Revoked
+                                </span>
                               )}
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-2">
-                              <span
-                                className={`text-xs font-semibold px-1.5 py-0.5 rounded border ${getMethodBadgeClass(
-                                  perm.method
-                                )}`}
-                              >
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                              <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                                 {(perm.method || '').toUpperCase()}
                               </span>
-                              <code className="text-xs text-slate-500 font-mono truncate max-w-full">
+                              <code className="text-[11px] text-slate-400 font-mono truncate max-w-full">
                                 {perm.path}
                               </code>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="shrink-0">
                             <Radio.Group
                               size="small"
                               optionType="button"
@@ -249,11 +194,7 @@ const PartialAttributesDrawer = ({
                               value={override ?? 'inherit'}
                               onChange={(e) => {
                                 const val = e.target.value;
-                                if (val === 'inherit') {
-                                  onSetOverride?.(id, null);
-                                } else {
-                                  onSetOverride?.(id, val);
-                                }
+                                onSetOverride?.(id, val === 'inherit' ? null : val);
                               }}
                               aria-label={`Override for ${perm.description || perm.path}`}
                             >
@@ -275,7 +216,7 @@ const PartialAttributesDrawer = ({
                     return (
                       <label
                         key={id}
-                        className="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50 transition-colors min-h-[44px]"
+                        className="flex items-start gap-3 px-4 py-2.5 cursor-pointer hover:bg-[#fafafa] transition-colors"
                       >
                         <Checkbox
                           checked={checked}
@@ -284,18 +225,14 @@ const PartialAttributesDrawer = ({
                           aria-label={`Allow ${perm.description || perm.path}`}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="text-sm font-medium text-slate-800">
+                          <div className="text-sm text-[#1f2937]">
                             {perm.description || perm.path}
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <span
-                              className={`text-xs font-semibold px-1.5 py-0.5 rounded border ${getMethodBadgeClass(
-                                perm.method
-                              )}`}
-                            >
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                            <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                               {(perm.method || '').toUpperCase()}
                             </span>
-                            <code className="text-xs text-slate-500 font-mono truncate max-w-full">
+                            <code className="text-[11px] text-slate-400 font-mono truncate max-w-full">
                               {perm.path}
                             </code>
                           </div>
@@ -312,39 +249,45 @@ const PartialAttributesDrawer = ({
     },
     {
       key: 'attributes',
-      label: 'Partial Attributes',
+      label: 'Attributes',
       children: hasAttributesConfig ? (
         <div className="flex flex-col gap-5">
           {mode === 'user' && onResetModuleAttributes && (
-            <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 border border-slate-200 px-4 py-3">
-              <span className="text-xs text-slate-600">
-                Overrides here apply only to this user and take precedence over role defaults.
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <span className="text-xs text-slate-500">
+                Custom values override this user&apos;s role defaults.
               </span>
               <Button
                 size="small"
+                type="text"
                 icon={<UndoOutlined />}
                 onClick={() => onResetModuleAttributes(module.key)}
+                className="text-slate-600 hover:text-[#0c66e4]"
               >
-                Reset Module
+                Reset
               </Button>
             </div>
           )}
 
           {module.supportsScope && (
-            <section className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between gap-2 mb-3">
+            <section>
+              <div className="flex items-center justify-between gap-2 mb-2.5">
                 <div>
-                  <h4 className="text-sm font-semibold text-slate-800 m-0">
+                  <h4 className="text-sm font-semibold text-[#111827] m-0">
                     Data Scope
                   </h4>
                   <p className="text-xs text-slate-500 m-0 mt-0.5">
-                    Control which records are visible when this module is accessed.
+                    Which records are visible inside this module.
                   </p>
                 </div>
                 {mode === 'user' && roleAttrs.scope && (
-                  <Tag color={isScopeOverridden ? 'orange' : 'default'} className="m-0 text-xs">
+                  <span
+                    className={`text-xs font-medium ${
+                      isScopeOverridden ? 'text-[#0c66e4]' : 'text-slate-400'
+                    }`}
+                  >
                     Role: {getScopeLabel(roleAttrs.scope)}
-                  </Tag>
+                  </span>
                 )}
               </div>
 
@@ -357,15 +300,15 @@ const PartialAttributesDrawer = ({
                   {SCOPE_OPTIONS.map((opt) => (
                     <label
                       key={opt.value}
-                      className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors min-h-[44px] ${
+                      className={`flex items-start gap-3 px-3.5 py-2.5 rounded-lg border cursor-pointer transition-colors ${
                         currentScope === opt.value
-                          ? 'border-blue-500 bg-blue-50/50'
-                          : 'border-slate-200 hover:bg-slate-50'
+                          ? 'border-[#0c66e4] bg-blue-50/40'
+                          : 'border-slate-200 hover:bg-[#fafafa]'
                       }`}
                     >
                       <Radio value={opt.value} className="mt-0.5" />
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-slate-800">
+                        <div className="text-sm font-medium text-[#111827]">
                           {opt.label}
                         </div>
                         <div className="text-xs text-slate-500">{opt.description}</div>
@@ -378,13 +321,11 @@ const PartialAttributesDrawer = ({
           )}
 
           {module.attributes.length > 0 && (
-            <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-              <div className="px-4 py-3 bg-slate-50 border-b border-slate-200">
-                <h4 className="text-sm font-semibold text-slate-800 m-0">
-                  Module Capabilities & Field Access
-                </h4>
-              </div>
-              <div className="divide-y divide-slate-100">
+            <section>
+              <h4 className="text-sm font-semibold text-[#111827] m-0 mb-2.5">
+                Feature &amp; Field Access
+              </h4>
+              <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
                 {module.attributes.map((attr) => {
                   const hasUserOverride =
                     mode === 'user' && moduleAttrs[attr.key] !== undefined;
@@ -400,24 +341,22 @@ const PartialAttributesDrawer = ({
                   return (
                     <div
                       key={attr.key}
-                      className="flex items-center justify-between gap-4 px-4 py-3 min-h-[56px]"
+                      className="flex items-center justify-between gap-4 px-4 py-3"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-medium text-slate-800">
+                          <span className="text-sm font-medium text-[#1f2937]">
                             {attr.label}
                           </span>
                           {hasUserOverride && (
-                            <Tag color="orange" className="m-0 text-xs">
+                            <span className="text-[11px] font-medium text-[#0c66e4]">
                               Custom
-                            </Tag>
+                            </span>
                           )}
                           {mode === 'user' && !hasUserOverride && (
-                            <Tooltip title="Inherited from user’s role">
-                              <Tag color="default" className="m-0 text-xs">
-                                Role: {roleValue ? 'On' : 'Off'}
-                              </Tag>
-                            </Tooltip>
+                            <span className="text-[11px] text-slate-400">
+                              Role: {roleValue ? 'On' : 'Off'}
+                            </span>
                           )}
                         </div>
                         <p className="text-xs text-slate-500 m-0 mt-0.5 leading-normal">
@@ -425,6 +364,7 @@ const PartialAttributesDrawer = ({
                         </p>
                       </div>
                       <Switch
+                        size="small"
                         checked={effectiveValue}
                         onChange={(checked) =>
                           onUpdateAttribute(module.key, attr.key, checked)
@@ -441,7 +381,7 @@ const PartialAttributesDrawer = ({
       ) : (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="No extra partial attributes are defined for this module. Use the Sub-Actions tab to toggle individual actions."
+          description="No extra attributes for this module. Use the Actions tab to toggle individual actions."
         />
       )
     }
@@ -450,24 +390,21 @@ const PartialAttributesDrawer = ({
   return (
     <Drawer
       title={
-        <div className="flex items-center gap-2 min-w-0">
-          <SettingOutlined className="text-blue-600 shrink-0" />
-          <div className="min-w-0">
-            <div className="text-base font-semibold text-slate-900 truncate">
-              {module.label}
-            </div>
-            <div className="text-xs font-normal text-slate-500 truncate">
-              {mode === 'user' ? 'User Override & Partial Attributes' : 'Partial Actions & Role Attributes'}
-            </div>
+        <div className="min-w-0">
+          <div className="text-base font-semibold text-[#111827] truncate">
+            {module.label}
+          </div>
+          <div className="text-xs font-normal text-slate-500 truncate">
+            {mode === 'user' ? 'User overrides & attributes' : 'Partial actions & role attributes'}
           </div>
         </div>
       }
       open={open}
       onClose={onClose}
-      width={560}
-      styles={{ body: { padding: '16px 24px' } }}
+      width={520}
+      styles={{ body: { padding: '12px 24px 24px' } }}
       extra={
-        <Button type="primary" onClick={onClose}>
+        <Button type="primary" size="small" onClick={onClose}>
           Done
         </Button>
       }

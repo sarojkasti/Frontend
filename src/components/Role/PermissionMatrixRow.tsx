@@ -1,4 +1,4 @@
-import { Checkbox, Select, Tag, Tooltip, Button } from 'antd';
+import { Checkbox, Select, Tooltip, Button } from 'antd';
 import { SlidersOutlined } from '@ant-design/icons';
 import {
   ACTION_META,
@@ -17,19 +17,24 @@ import {
 interface PermissionMatrixRowProps {
   module: CatalogModule;
   mode: 'role' | 'user';
-  // Role mode
   activeIds?: Set<string>;
   onToggleBucket?: (permissionIds: string[], checked: boolean) => void;
   onApplyModulePreset?: (module: CatalogModule, preset: RolePresetKey) => void;
-  // User override mode
   roleIds?: Set<string>;
   overrideMap?: Map<string, OverrideEffect>;
   onToggleUserBucket?: (bucketPerms: { id: string }[], targetGrant: boolean) => void;
-  // Partial attributes
   attributes: ModuleAttributesMap;
   inheritedAttributes?: ModuleAttributesMap;
   onOpenConfigure: (module: CatalogModule) => void;
 }
+
+const ACCESS_LABEL_TEXT: Record<string, string> = {
+  none: 'None',
+  'view-only': 'View',
+  standard: 'Standard',
+  full: 'Full',
+  custom: 'Custom'
+};
 
 const PermissionMatrixRow = ({
   module,
@@ -73,18 +78,23 @@ const PermissionMatrixRow = ({
     return val;
   }).length;
 
-  const hasPartialBucket = ACTION_ORDER.some((actionKey) => {
-    const perms = module.buckets[actionKey];
-    if (perms.length === 0) return false;
-    return getBucketState(perms, effectiveActiveSet).state === 'partial';
-  });
+  const metaParts: string[] = [];
+  if (module.supportsScope && currentScope) {
+    metaParts.push(`Scope: ${getScopeLabel(currentScope)}`);
+  }
+  if (enabledAttrCount > 0) {
+    metaParts.push(`${enabledAttrCount} attr${enabledAttrCount > 1 ? 's' : ''}`);
+  }
+  if (hasCustomUserAttrs) {
+    metaParts.push('User override');
+  }
 
   const renderBucketCell = (actionKey: ActionKey) => {
     const perms = module.buckets[actionKey];
     if (perms.length === 0) {
       return (
-        <td key={actionKey} className="px-3 py-3 text-center">
-          <span className="text-slate-300 text-xs" aria-label="Not applicable">
+        <td key={actionKey} className="px-2 py-2.5 text-center w-20">
+          <span className="text-slate-300 text-xs select-none" aria-label="Not applicable">
             —
           </span>
         </td>
@@ -101,18 +111,18 @@ const PermissionMatrixRow = ({
       const isIndeterminate = ovState.state === 'partial';
 
       const tooltipText = [
-        `${ACTION_META[actionKey].label}: ${ovState.enabled}/${ovState.total} effective`,
-        ovState.grantedCount > 0 ? `+${ovState.grantedCount} extra granted` : '',
-        ovState.revokedCount > 0 ? `−${ovState.revokedCount} revoked from role` : '',
+        `${ACTION_META[actionKey].label}: ${ovState.enabled}/${ovState.total}`,
+        ovState.grantedCount > 0 ? `+${ovState.grantedCount} granted` : '',
+        ovState.revokedCount > 0 ? `−${ovState.revokedCount} revoked` : '',
         ovState.overrideStatus === 'inherited' ? 'Inherited from role' : ''
       ]
         .filter(Boolean)
         .join(' · ');
 
       return (
-        <td key={actionKey} className="px-3 py-3 text-center">
+        <td key={actionKey} className="px-2 py-2.5 text-center w-20">
           <Tooltip title={tooltipText}>
-            <div className="inline-flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[44px]">
+            <div className="inline-flex flex-col items-center justify-center gap-0.5 min-w-[36px] min-h-[36px]">
               <Checkbox
                 checked={isChecked}
                 indeterminate={isIndeterminate}
@@ -120,17 +130,17 @@ const PermissionMatrixRow = ({
                 aria-label={`${ACTION_META[actionKey].label} for ${module.label}`}
               />
               {ovState.grantedCount > 0 && (
-                <span className="text-[10px] leading-none font-semibold text-emerald-700">
+                <span className="text-[10px] leading-none font-medium text-emerald-700">
                   +{ovState.grantedCount}
                 </span>
               )}
               {ovState.revokedCount > 0 && (
-                <span className="text-[10px] leading-none font-semibold text-rose-700">
+                <span className="text-[10px] leading-none font-medium text-rose-700">
                   −{ovState.revokedCount}
                 </span>
               )}
               {ovState.overrideStatus === 'inherited' && isIndeterminate && (
-                <span className="text-[10px] leading-none text-slate-500">
+                <span className="text-[10px] leading-none text-slate-400">
                   {ovState.enabled}/{ovState.total}
                 </span>
               )}
@@ -145,11 +155,11 @@ const PermissionMatrixRow = ({
     const isIndeterminate = bucketState.state === 'partial';
 
     return (
-      <td key={actionKey} className="px-3 py-3 text-center">
+      <td key={actionKey} className="px-2 py-2.5 text-center w-20">
         <Tooltip
-          title={`${ACTION_META[actionKey].label}: ${bucketState.enabled} of ${bucketState.total} actions enabled`}
+          title={`${ACTION_META[actionKey].label}: ${bucketState.enabled} of ${bucketState.total}`}
         >
-          <div className="inline-flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[44px]">
+          <div className="inline-flex flex-col items-center justify-center gap-0.5 min-w-[36px] min-h-[36px]">
             <Checkbox
               checked={isChecked}
               indeterminate={isIndeterminate}
@@ -162,7 +172,7 @@ const PermissionMatrixRow = ({
               aria-label={`Allow ${ACTION_META[actionKey].label} for ${module.label}`}
             />
             {isIndeterminate && (
-              <span className="text-[10px] leading-none font-medium text-amber-700">
+              <span className="text-[10px] leading-none text-slate-400">
                 {bucketState.enabled}/{bucketState.total}
               </span>
             )}
@@ -173,97 +183,73 @@ const PermissionMatrixRow = ({
   };
 
   return (
-    <tr className="border-t border-slate-100 hover:bg-slate-50/70 transition-colors">
-      <td className="px-4 py-3 min-w-[220px]">
-        <div className="text-sm font-semibold text-slate-800 leading-snug">
+    <tr className="border-t border-slate-100 hover:bg-[#fafafa] transition-colors">
+      <td className="px-4 py-2.5 min-w-[240px]">
+        <div className="text-sm font-medium text-[#111827] leading-snug">
           {module.label}
         </div>
-        <div className="text-xs text-slate-500 leading-normal mt-0.5">
-          {module.description}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 mt-2">
-          {module.supportsScope && currentScope && (
-            <Tag color="blue" className="m-0 text-xs">
-              Scope: {getScopeLabel(currentScope)}
-            </Tag>
-          )}
-          {hasPartialBucket && (
-            <Tag color="gold" className="m-0 text-xs">
-              Partial
-            </Tag>
-          )}
-          {enabledAttrCount > 0 && (
-            <Tag color="geekblue" className="m-0 text-xs">
-              {enabledAttrCount} attr{enabledAttrCount > 1 ? 's' : ''}
-            </Tag>
-          )}
-          {hasCustomUserAttrs && (
-            <Tag color="orange" className="m-0 text-xs">
-              Custom Attrs
-            </Tag>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+          <span className="text-xs text-slate-500 leading-normal">
+            {module.description}
+          </span>
+          {metaParts.length > 0 && (
+            <span className="text-[11px] font-medium text-[#0c66e4] whitespace-nowrap">
+              · {metaParts.join(' · ')}
+            </span>
           )}
         </div>
       </td>
 
-      <td className="px-3 py-3 text-center whitespace-nowrap">
+      <td className="px-3 py-2.5 text-center whitespace-nowrap w-28">
         {mode === 'role' && onApplyModulePreset ? (
           <Select
             size="small"
+            variant="borderless"
             value={accessLevel}
             onChange={(val) => {
               if (val !== 'custom') {
                 onApplyModulePreset(module, val as RolePresetKey);
               }
             }}
-            className="w-28"
+            className="w-24 text-xs"
             aria-label={`Access level for ${module.label}`}
             options={[
-              { value: 'none', label: 'No Access' },
-              { value: 'view-only', label: 'View Only' },
+              { value: 'none', label: 'None' },
+              { value: 'view-only', label: 'View' },
               { value: 'standard', label: 'Standard' },
-              { value: 'full', label: 'Full Access' },
+              { value: 'full', label: 'Full' },
               ...(accessLevel === 'custom'
                 ? [{ value: 'custom', label: 'Custom', disabled: true }]
                 : [])
             ]}
           />
         ) : (
-          <Tag
-            color={
-              accessLevel === 'full'
-                ? 'green'
-                : accessLevel === 'none'
-                ? 'default'
-                : accessLevel === 'custom'
-                ? 'gold'
-                : 'blue'
-            }
-            className="m-0 capitalize text-xs"
+          <span
+            className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${
+              accessLevel === 'none'
+                ? 'text-slate-400'
+                : accessLevel === 'full'
+                ? 'bg-blue-50 text-[#0c66e4]'
+                : 'bg-slate-100 text-slate-700'
+            }`}
           >
-            {accessLevel === 'none'
-              ? 'No Access'
-              : accessLevel === 'view-only'
-              ? 'View Only'
-              : accessLevel === 'standard'
-              ? 'Standard'
-              : accessLevel === 'full'
-              ? 'Full'
-              : 'Custom'}
-          </Tag>
+            {ACCESS_LABEL_TEXT[accessLevel] || 'Custom'}
+          </span>
         )}
       </td>
 
       {ACTION_ORDER.map((actionKey) => renderBucketCell(actionKey))}
 
-      <td className="px-3 py-3 text-right whitespace-nowrap">
+      <td className="px-3 py-2.5 text-right whitespace-nowrap w-24">
         <Button
+          type="text"
           size="small"
           icon={<SlidersOutlined />}
           onClick={() => onOpenConfigure(module)}
-          className="min-h-[36px]"
+          className="text-slate-500 hover:text-[#0c66e4] min-h-[32px]"
           aria-label={`Configure partial actions and attributes for ${module.label}`}
         >
-          Configure
+          Details
         </Button>
       </td>
     </tr>

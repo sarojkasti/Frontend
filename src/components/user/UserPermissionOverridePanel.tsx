@@ -1,24 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Button,
-  Card,
   Collapse,
   Empty,
   Input,
   Popconfirm,
   Radio,
   Segmented,
+  Select,
   Space,
   Spin,
-  Tag,
   message
 } from 'antd';
 import {
   AppstoreOutlined,
   CodeOutlined,
-  MinusCircleOutlined,
-  PlusCircleOutlined,
+  DownOutlined,
+  RightOutlined,
   SaveOutlined,
   SearchOutlined,
   UndoOutlined
@@ -46,22 +45,6 @@ interface UserPermissionOverridePanelProps {
   userId: string;
 }
 
-const getMethodTagColor = (method?: string) => {
-  switch ((method || '').toUpperCase()) {
-    case 'GET':
-      return 'blue';
-    case 'POST':
-      return 'green';
-    case 'PUT':
-    case 'PATCH':
-      return 'gold';
-    case 'DELETE':
-      return 'red';
-    default:
-      return 'default';
-  }
-};
-
 const UserPermissionOverridePanel = ({
   userId
 }: UserPermissionOverridePanelProps) => {
@@ -81,6 +64,7 @@ const UserPermissionOverridePanel = ({
   const [searchValue, setSearchValue] = useState('');
   const [selectedDomain, setSelectedDomain] = useState<string>('all');
   const [methodFilter, setMethodFilter] = useState<string>('ALL');
+  const [collapsedDomains, setCollapsedDomains] = useState<Set<string>>(new Set());
   const [overrideMap, setOverrideMap] = useState<Map<string, OverrideEffect>>(
     new Map()
   );
@@ -112,7 +96,6 @@ const UserPermissionOverridePanel = ({
     [userPermState?.rolePermissionIds]
   );
   const roleAttrs = userPermState?.roleAttributes || {};
-
   const domains = useMemo(() => buildDomainCatalog(permissions), [permissions]);
 
   const filteredDomains = useMemo(() => {
@@ -190,11 +173,19 @@ const UserPermissionOverridePanel = ({
     (k) => Object.keys(userAttrs[k] || {}).length > 0
   ).length;
 
+  const toggleDomainCollapse = (domainKey: string) => {
+    setCollapsedDomains((prev) => {
+      const next = new Set(prev);
+      if (next.has(domainKey)) next.delete(domainKey);
+      else next.add(domainKey);
+      return next;
+    });
+  };
+
   const handleSetOverride = (permId: string, effect: OverrideEffect | null) => {
     setOverrideMap((prev) => {
       const next = new Map(prev);
       const inRole = roleIdSet.has(permId);
-      // Cleanly remove redundant override if it matches the inherited role state
       if (
         effect === null ||
         (effect === 'allow' && inRole) ||
@@ -262,7 +253,7 @@ const UserPermissionOverridePanel = ({
       });
       setInitialOverrideMap(new Map(overrideMap));
       setInitialUserAttrs(userAttrs);
-      message.success('User permission overrides saved successfully!');
+      message.success('User permission overrides saved.');
     } catch (err: any) {
       message.error(
         err?.response?.data?.message || 'Failed to save user permission overrides.'
@@ -277,7 +268,7 @@ const UserPermissionOverridePanel = ({
       setInitialOverrideMap(new Map());
       setUserAttrs({});
       setInitialUserAttrs({});
-      message.success('User permissions reset to role defaults.');
+      message.success('Reset to role defaults.');
     } catch (err: any) {
       message.error(
         err?.response?.data?.message || 'Failed to reset user permissions.'
@@ -304,80 +295,58 @@ const UserPermissionOverridePanel = ({
     );
   }
 
+  const hasAnyOverride =
+    extraGrantsCount > 0 || revokedCount > 0 || customAttrsCount > 0;
+
   return (
     <div className="flex flex-col gap-4 pb-20">
-      {/* Inherited Role Summary Banner */}
-      <Alert
-        type="info"
-        showIcon
-        message={
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              Base Role:{' '}
-              <strong>
-                {userPermState.role?.displayName ||
-                  userPermState.role?.name ||
-                  'None'}
-              </strong>{' '}
-              — {userPermState.rolePermissionIds.length} permissions inherited
+      {/* Minimal Header & Single-row Toolbar */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <span className="text-sm font-medium text-[#111827]">
+              Base Role: {userPermState.role?.displayName || userPermState.role?.name || 'None'}
             </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <Tag color="success" icon={<PlusCircleOutlined />} className="m-0">
-                +{extraGrantsCount} Extra Grants
-              </Tag>
-              <Tag color="error" icon={<MinusCircleOutlined />} className="m-0">
-                −{revokedCount} Revoked
-              </Tag>
-              <Tag color="orange" className="m-0">
-                {customAttrsCount} Custom Attr Modules
-              </Tag>
-            </div>
+            <span className="text-xs text-slate-500">
+              {userPermState.rolePermissionIds.length} inherited
+            </span>
+            {extraGrantsCount > 0 && (
+              <span className="text-xs font-medium text-emerald-700">
+                +{extraGrantsCount} granted
+              </span>
+            )}
+            {revokedCount > 0 && (
+              <span className="text-xs font-medium text-rose-700">
+                −{revokedCount} revoked
+              </span>
+            )}
+            {customAttrsCount > 0 && (
+              <span className="text-xs font-medium text-[#0c66e4]">
+                {customAttrsCount} custom attr{customAttrsCount > 1 ? 's' : ''}
+              </span>
+            )}
           </div>
-        }
-        description="Check a box to grant extra access beyond this user's role, or uncheck an inherited box to explicitly revoke it. Changes here only affect this user."
-      />
 
-      {/* Controls */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <Input
-            allowClear
-            prefix={<SearchOutlined className="text-slate-400" />}
-            placeholder="Search modules or actions..."
-            value={searchValue}
-            onChange={(e) => setSearchValue(e.target.value)}
-            className="flex-1"
-            aria-label="Search user permission overrides"
-          />
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Segmented
-              value={viewMode}
-              onChange={(val) => setViewMode(val as 'simple' | 'advanced')}
-              options={[
-                { value: 'simple', label: 'Simple Matrix', icon: <AppstoreOutlined /> },
-                { value: 'advanced', label: 'Advanced', icon: <CodeOutlined /> }
-              ]}
-            />
-            <Popconfirm
-              title="Reset to role defaults?"
-              description="This removes all extra grants, revocations, and custom partial attributes for this user."
-              onConfirm={handleResetToRoleDefaults}
-              okText="Reset"
-              cancelText="Cancel"
-            >
-              <Button
-                icon={<UndoOutlined />}
-                loading={resetUserPerms.isPending}
-                disabled={
-                  extraGrantsCount === 0 &&
-                  revokedCount === 0 &&
-                  customAttrsCount === 0
-                }
+          <div className="flex items-center gap-2 shrink-0">
+            {hasAnyOverride && (
+              <Popconfirm
+                title="Reset to role defaults?"
+                description="Removes all grants, revocations, and custom attributes for this user."
+                onConfirm={handleResetToRoleDefaults}
+                okText="Reset"
+                cancelText="Cancel"
               >
-                Reset to Role
-              </Button>
-            </Popconfirm>
+                <Button
+                  size="small"
+                  type="text"
+                  icon={<UndoOutlined />}
+                  loading={resetUserPerms.isPending}
+                  className="text-slate-600 hover:text-rose-600"
+                >
+                  Reset
+                </Button>
+              </Popconfirm>
+            )}
             <Button
               type="primary"
               icon={<SaveOutlined />}
@@ -389,129 +358,152 @@ const UserPermissionOverridePanel = ({
           </div>
         </div>
 
-        {viewMode === 'simple' ? (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter domains">
-            <Button
-              size="small"
-              type={selectedDomain === 'all' ? 'primary' : 'default'}
-              onClick={() => setSelectedDomain('all')}
-              className="rounded-full"
-            >
-              All Domains
-            </Button>
-            {domains.map((d) => (
-              <Button
-                key={d.key}
-                size="small"
-                type={selectedDomain === d.key ? 'primary' : 'default'}
-                onClick={() => setSelectedDomain(d.key)}
-                className="rounded-full"
-              >
-                {d.label}
-              </Button>
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            {['ALL', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => (
-              <Button
-                key={m}
-                size="small"
-                type={methodFilter === m ? 'primary' : 'default'}
-                onClick={() => setMethodFilter(m)}
-                className="rounded-full"
-              >
-                {m}
-              </Button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <Input
+            allowClear
+            prefix={<SearchOutlined className="text-slate-400" />}
+            placeholder="Search modules or actions..."
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            className="flex-1"
+            aria-label="Search user permission overrides"
+          />
+
+          {viewMode === 'simple' ? (
+            <Select
+              value={selectedDomain}
+              onChange={setSelectedDomain}
+              className="w-full sm:w-48"
+              aria-label="Filter by domain"
+              options={[
+                { value: 'all', label: 'All Domains' },
+                ...domains.map((d) => ({ value: d.key, label: d.label }))
+              ]}
+            />
+          ) : (
+            <Select
+              value={methodFilter}
+              onChange={setMethodFilter}
+              className="w-full sm:w-36"
+              aria-label="Filter by HTTP method"
+              options={['ALL', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({
+                value: m,
+                label: m === 'ALL' ? 'All Methods' : m
+              }))}
+            />
+          )}
+
+          <Segmented
+            value={viewMode}
+            onChange={(val) => setViewMode(val as 'simple' | 'advanced')}
+            options={[
+              { value: 'simple', label: 'Matrix', icon: <AppstoreOutlined /> },
+              { value: 'advanced', label: 'API', icon: <CodeOutlined /> }
+            ]}
+          />
+        </div>
       </div>
 
-      {/* Matrix / Advanced List */}
+      {/* Unified Matrix Table / Advanced List */}
       {viewMode === 'simple' ? (
         filteredDomains.length === 0 ? (
-          <Empty description="No matching modules found" />
+          <div className="rounded-lg border border-slate-200 bg-white p-10">
+            <Empty description="No matching modules found" />
+          </div>
         ) : (
-          <Collapse
-            defaultActiveKey={filteredDomains.map((d) => d.key)}
-            className="bg-transparent border-0 flex flex-col gap-3"
-            items={filteredDomains.map((domain) => ({
-              key: domain.key,
-              className:
-                'rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm mb-1',
-              label: (
-                <div className="flex flex-wrap items-center justify-between gap-2 pr-2">
-                  <span className="text-base font-semibold text-slate-900">
-                    {domain.label}
-                  </span>
-                  <Tag color="blue" className="m-0">
-                    {domain.modules.length} modules
-                  </Tag>
-                </div>
-              ),
-              children: (
-                <div className="overflow-x-auto -mx-4 -my-3">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wide">
-                        <th scope="col" className="px-4 py-3">
-                          Module
-                        </th>
-                        <th scope="col" className="px-3 py-3 text-center">
-                          Effective
-                        </th>
-                        <th scope="col" className="px-3 py-3 text-center">
-                          View
-                        </th>
-                        <th scope="col" className="px-3 py-3 text-center">
-                          Create
-                        </th>
-                        <th scope="col" className="px-3 py-3 text-center">
-                          Edit
-                        </th>
-                        <th scope="col" className="px-3 py-3 text-center">
-                          Delete
-                        </th>
-                        <th scope="col" className="px-3 py-3 text-center">
-                          Approve / Special
-                        </th>
-                        <th scope="col" className="px-3 py-3 text-right">
-                          Partial
-                        </th>
+          <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-[#111827]">
+                  <th scope="col" className="px-4 py-3">
+                    Module
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center w-28">
+                    Access
+                  </th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">
+                    View
+                  </th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">
+                    Create
+                  </th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">
+                    Edit
+                  </th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">
+                    Delete
+                  </th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">
+                    Special
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-right w-24">
+                    Partial
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredDomains.map((domain) => {
+                  const isCollapsed = collapsedDomains.has(domain.key);
+                  return (
+                    <Fragment key={domain.key}>
+                      <tr className="bg-slate-50/70 border-t border-slate-200">
+                        <td colSpan={8} className="px-4 py-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleDomainCollapse(domain.key)}
+                            className="w-full flex items-center justify-between gap-2 text-left bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0c66e4] rounded"
+                            aria-expanded={!isCollapsed}
+                          >
+                            <span className="flex items-center gap-2 text-xs font-semibold text-[#111827] uppercase tracking-wider">
+                              {isCollapsed ? (
+                                <RightOutlined className="text-[10px] text-slate-400" />
+                              ) : (
+                                <DownOutlined className="text-[10px] text-slate-400" />
+                              )}
+                              {domain.label}
+                            </span>
+                            <span className="text-xs text-slate-400 font-normal">
+                              {domain.modules.length} modules
+                            </span>
+                          </button>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {domain.modules.map((mod) => (
-                        <PermissionMatrixRow
-                          key={mod.key}
-                          module={mod}
-                          mode="user"
-                          roleIds={roleIdSet}
-                          overrideMap={overrideMap}
-                          onToggleUserBucket={handleToggleUserBucket}
-                          attributes={userAttrs}
-                          inheritedAttributes={roleAttrs}
-                          onOpenConfigure={(m) => setDrawerModule(m)}
-                        />
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )
-            }))}
-          />
+                      {!isCollapsed &&
+                        domain.modules.map((mod) => (
+                          <PermissionMatrixRow
+                            key={mod.key}
+                            module={mod}
+                            mode="user"
+                            roleIds={roleIdSet}
+                            overrideMap={overrideMap}
+                            onToggleUserBucket={handleToggleUserBucket}
+                            attributes={userAttrs}
+                            inheritedAttributes={roleAttrs}
+                            onOpenConfigure={(m) => setDrawerModule(m)}
+                          />
+                        ))}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )
       ) : (
-        <Card className="rounded-xl border border-slate-200">
+        <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
           <Collapse
+            bordered={false}
+            className="bg-white"
             items={Object.keys(groupedAdvanced)
               .sort()
               .map((resource) => ({
                 key: resource,
                 label: (
-                  <span className="font-semibold capitalize text-slate-800">
-                    {resource} ({groupedAdvanced[resource].length})
+                  <span className="text-sm font-medium capitalize text-[#111827]">
+                    {resource}{' '}
+                    <span className="text-xs font-normal text-slate-400">
+                      ({groupedAdvanced[resource].length})
+                    </span>
                   </span>
                 ),
                 children: (
@@ -526,17 +518,14 @@ const UserPermissionOverridePanel = ({
                           className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2.5"
                         >
                           <div className="min-w-0">
-                            <div className="text-sm font-medium text-slate-800">
+                            <div className="text-sm text-[#1f2937]">
                               {perm.description || perm.path}
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 mt-1">
-                              <Tag
-                                color={getMethodTagColor(perm.method)}
-                                className="m-0 text-xs font-bold uppercase"
-                              >
+                            <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                              <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                                 {perm.method}
-                              </Tag>
-                              <code className="text-xs text-slate-500 font-mono">
+                              </span>
+                              <code className="text-[11px] text-slate-400 font-mono">
                                 {perm.path}
                               </code>
                             </div>
@@ -564,35 +553,33 @@ const UserPermissionOverridePanel = ({
                 )
               }))}
           />
-        </Card>
+        </div>
       )}
 
-      {/* Sticky Save Bar */}
+      {/* Minimal Sticky Save Bar */}
       {hasUnsavedChanges && (
         <div
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl rounded-xl border border-slate-200 bg-white/95 backdrop-blur shadow-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-3xl rounded-lg border border-slate-200 bg-white shadow-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
           role="region"
           aria-label="Unsaved user override changes"
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-slate-800">
-              Unsaved user overrides:
-            </span>
-            <Tag color="success" className="m-0">
-              +{extraGrantsCount} granted
-            </Tag>
-            <Tag color="error" className="m-0">
-              −{revokedCount} revoked
-            </Tag>
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="font-medium text-[#111827]">Unsaved overrides</span>
+            {extraGrantsCount > 0 && (
+              <span className="font-medium text-emerald-700">+{extraGrantsCount}</span>
+            )}
+            {revokedCount > 0 && (
+              <span className="font-medium text-rose-700">−{revokedCount}</span>
+            )}
             {modifiedAttrModulesCount > 0 && (
-              <Tag color="orange" className="m-0">
-                {modifiedAttrModulesCount} custom attr module
-                {modifiedAttrModulesCount > 1 ? 's' : ''}
-              </Tag>
+              <span className="text-[#0c66e4]">
+                {modifiedAttrModulesCount} custom attr{modifiedAttrModulesCount > 1 ? 's' : ''}
+              </span>
             )}
           </div>
-          <Space>
+          <Space size="small">
             <Button
+              size="small"
               icon={<UndoOutlined />}
               onClick={() => {
                 setOverrideMap(new Map(initialOverrideMap));
@@ -602,6 +589,7 @@ const UserPermissionOverridePanel = ({
               Revert
             </Button>
             <Button
+              size="small"
               type="primary"
               icon={<SaveOutlined />}
               onClick={handleSave}

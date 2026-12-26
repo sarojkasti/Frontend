@@ -1,28 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   Spin,
   message,
   Input,
   Button,
   Space,
-  Card,
   Collapse,
   Checkbox,
-  Alert,
   Segmented,
-  Tag,
   Select,
   Popover,
+  Dropdown,
   Empty
 } from 'antd';
+import type { MenuProps } from 'antd';
 import {
   SearchOutlined,
   SaveOutlined,
   UndoOutlined,
-  CopyOutlined,
+  DownOutlined,
+  RightOutlined,
   AppstoreOutlined,
   CodeOutlined,
-  EyeOutlined
+  EyeOutlined,
+  SlidersOutlined
 } from '@ant-design/icons';
 import { usePermission } from '@/hooks/permission/usePermission';
 import { useRolePermissionById } from '@/hooks/permission/useRolePermissionById';
@@ -53,23 +54,6 @@ interface RolePermissionFormProps {
   id: string;
 }
 
-const getMethodTagColor = (method?: string) => {
-  switch ((method || '').toUpperCase()) {
-    case 'GET':
-      return 'blue';
-    case 'POST':
-      return 'green';
-    case 'PUT':
-      return 'gold';
-    case 'PATCH':
-      return 'orange';
-    case 'DELETE':
-      return 'red';
-    default:
-      return 'default';
-  }
-};
-
 const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
   const { data: allPermissions, isLoading: loadingPermissions } = usePermission({
     page: 1,
@@ -92,6 +76,7 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
   const [searchValue, setSearchValue] = useState('');
   const [selectedDomain, setSelectedDomain] = useState<string>('all');
   const [methodFilter, setMethodFilter] = useState<string>('ALL');
+  const [collapsedDomains, setCollapsedDomains] = useState<Set<string>>(new Set());
   const [drawerModule, setDrawerModule] = useState<CatalogModule | null>(null);
 
   useEffect(() => {
@@ -111,7 +96,6 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
 
   const permissions: PermissionRecord[] = allPermissions?.results || [];
   const activeIdSet = useMemo(() => new Set(checkedKeys), [checkedKeys]);
-
   const domains = useMemo(() => buildDomainCatalog(permissions), [permissions]);
 
   const permissionLookup = useMemo(() => {
@@ -183,23 +167,16 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
     diff.added.length > 0 ||
     diff.removed.length > 0 ||
     modifiedAttrModulesCount > 0;
-
   const isSaving = updateRolePermissions.isPending || updateRoleAttrs.isPending;
 
-  const enabledModulesCount = useMemo(() => {
-    let count = 0;
-    domains.forEach((d) =>
-      d.modules.forEach((m) => {
-        if (m.permissions.some((p) => activeIdSet.has(p.id.toString()))) count++;
-      })
-    );
-    return count;
-  }, [domains, activeIdSet]);
-
-  const totalModulesCount = useMemo(
-    () => domains.reduce((sum, d) => sum + d.modules.length, 0),
-    [domains]
-  );
+  const toggleDomainCollapse = (domainKey: string) => {
+    setCollapsedDomains((prev) => {
+      const next = new Set(prev);
+      if (next.has(domainKey)) next.delete(domainKey);
+      else next.add(domainKey);
+      return next;
+    });
+  };
 
   const handleTogglePermission = (permId: string, checked: boolean) => {
     setCheckedKeys((prev) => {
@@ -211,9 +188,7 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
   const handleToggleBucket = (bucketIds: string[], checked: boolean) => {
     const idSet = new Set(bucketIds);
     setCheckedKeys((prev) => {
-      if (checked) {
-        return Array.from(new Set([...prev, ...bucketIds]));
-      }
+      if (checked) return Array.from(new Set([...prev, ...bucketIds]));
       return prev.filter((k) => !idSet.has(k));
     });
   };
@@ -240,7 +215,7 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
       .filter(Boolean);
     setCheckedKeys(Array.from(new Set(copiedIds)));
     message.info(
-      `Copied ${copiedIds.length} permissions from "${source.displayName || source.name}". Review and click Save.`
+      `Copied ${copiedIds.length} permissions from ${source.displayName || source.name}.`
     );
   };
 
@@ -268,7 +243,7 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
       }
       setInitialKeys(permissionIds);
       setInitialAttributes(attributes);
-      message.success('Role permissions and partial attributes saved successfully!');
+      message.success('Role permissions saved.');
     } catch (_error) {
       message.error('Failed to update role permissions.');
     }
@@ -286,6 +261,29 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
     (r: any) => r?.id && r.id !== id
   );
 
+  const presetMenuItems: MenuProps['items'] = [
+    { key: 'view-only', label: 'View Only', onClick: () => handleApplyGlobalPreset('view-only') },
+    { key: 'standard', label: 'Standard (View + Create + Edit)', onClick: () => handleApplyGlobalPreset('standard') },
+    { key: 'manager', label: 'Manager (No Delete)', onClick: () => handleApplyGlobalPreset('manager') },
+    { key: 'full', label: 'Full Access', onClick: () => handleApplyGlobalPreset('full') },
+    { key: 'none', label: 'Clear All', danger: true, onClick: () => handleApplyGlobalPreset('none') },
+    ...(rolesList.length > 0
+      ? [
+          { type: 'divider' as const },
+          {
+            key: 'copy-group',
+            type: 'group' as const,
+            label: 'Copy from role',
+            children: rolesList.map((r: any) => ({
+              key: `copy-${r.id}`,
+              label: r.displayName || r.name,
+              onClick: () => handleCopyFromRole(r.id)
+            }))
+          }
+        ]
+      : [])
+  ];
+
   const reviewPopoverContent = (
     <div className="max-w-sm max-h-72 overflow-y-auto flex flex-col gap-3">
       {diff.added.length > 0 && (
@@ -294,16 +292,15 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
             Added ({diff.added.length})
           </div>
           <ul className="list-disc pl-4 m-0 text-xs text-slate-700 space-y-0.5">
-            {diff.added.slice(0, 15).map((permId) => {
-              const p = permissionLookup.get(permId);
-              return (
-                <li key={permId}>
-                  {p?.description || p?.path || permId}
-                </li>
-              );
-            })}
+            {diff.added.slice(0, 15).map((permId) => (
+              <li key={permId}>
+                {permissionLookup.get(permId)?.description ||
+                  permissionLookup.get(permId)?.path ||
+                  permId}
+              </li>
+            ))}
             {diff.added.length > 15 && (
-              <li className="text-slate-500">...and {diff.added.length - 15} more</li>
+              <li className="text-slate-400">...and {diff.added.length - 15} more</li>
             )}
           </ul>
         </div>
@@ -314,23 +311,22 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
             Removed ({diff.removed.length})
           </div>
           <ul className="list-disc pl-4 m-0 text-xs text-slate-700 space-y-0.5">
-            {diff.removed.slice(0, 15).map((permId) => {
-              const p = permissionLookup.get(permId);
-              return (
-                <li key={permId}>
-                  {p?.description || p?.path || permId}
-                </li>
-              );
-            })}
+            {diff.removed.slice(0, 15).map((permId) => (
+              <li key={permId}>
+                {permissionLookup.get(permId)?.description ||
+                  permissionLookup.get(permId)?.path ||
+                  permId}
+              </li>
+            ))}
             {diff.removed.length > 15 && (
-              <li className="text-slate-500">...and {diff.removed.length - 15} more</li>
+              <li className="text-slate-400">...and {diff.removed.length - 15} more</li>
             )}
           </ul>
         </div>
       )}
       {modifiedAttrModulesCount > 0 && (
-        <div className="text-xs text-blue-700 font-medium">
-          Partial attributes updated for {modifiedAttrModulesCount} module
+        <div className="text-xs text-[#0c66e4]">
+          Attributes updated in {modifiedAttrModulesCount} module
           {modifiedAttrModulesCount > 1 ? 's' : ''}.
         </div>
       )}
@@ -339,43 +335,32 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
 
   return (
     <div className="flex flex-col gap-4 pb-24">
-      <Card className="rounded-xl border border-slate-200 shadow-sm">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+      {/* Header + Toolbar Card */}
+      <div className="rounded-lg border border-slate-200 bg-white px-5 py-4 flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-semibold text-slate-900 m-0">
+            <div className="flex flex-wrap items-baseline gap-2.5">
+              <h2 className="text-lg font-semibold text-[#111827] m-0">
                 {roleDetails?.displayName || roleDetails?.name || 'Role Permissions'}
               </h2>
-              <Tag color="blue" className="m-0">
-                {enabledModulesCount} / {totalModulesCount} modules enabled
-              </Tag>
-              <Tag color="default" className="m-0">
-                {checkedKeys.length} / {permissions.length} actions
-              </Tag>
+              <span className="text-xs text-slate-500">
+                {checkedKeys.length} of {permissions.length} actions enabled
+              </span>
             </div>
-            {roleDetails?.description && (
-              <p className="text-sm text-slate-500 m-0 mt-1">
-                {roleDetails.description}
-              </p>
-            )}
+            <p className="text-xs text-slate-500 m-0 mt-0.5">
+              {roleDetails?.description ||
+                'Self-service actions (clock-in, own tasks, own worklogs, leave requests) are always included.'}
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Segmented
+              size="middle"
               value={viewMode}
               onChange={(val) => setViewMode(val as 'simple' | 'advanced')}
               options={[
-                {
-                  value: 'simple',
-                  label: 'Simple Matrix',
-                  icon: <AppstoreOutlined />
-                },
-                {
-                  value: 'advanced',
-                  label: 'Advanced (API)',
-                  icon: <CodeOutlined />
-                }
+                { value: 'simple', label: 'Matrix', icon: <AppstoreOutlined /> },
+                { value: 'advanced', label: 'API', icon: <CodeOutlined /> }
               ]}
             />
             <Button
@@ -384,181 +369,128 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
               onClick={handleSubmit}
               loading={isSaving}
             >
-              Save Permissions
+              Save
             </Button>
           </div>
         </div>
 
-        <Alert
-          type="info"
-          showIcon
-          className="mt-4"
-          message="Baseline Employee Self-Service Included"
-          description="Standard employee actions (clocking in/out, viewing assigned tasks, creating personal worklogs, and submitting leave requests) are enabled by default for all signed-in users. Use this matrix to manage role privileges, partial actions, and data scope attributes."
-        />
+        {/* Single-row Toolbar */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-3 border-t border-slate-100">
+          <Input
+            allowClear
+            prefix={<SearchOutlined className="text-slate-400" />}
+            placeholder="Search modules or actions..."
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            className="flex-1"
+            aria-label="Search permissions"
+          />
 
-        {/* Toolbar */}
-        <div className="mt-4 flex flex-col gap-3">
-          <div className="flex flex-col md:flex-row gap-3">
-            <Input
-              allowClear
-              prefix={<SearchOutlined className="text-slate-400" />}
-              placeholder={
-                viewMode === 'simple'
-                  ? 'Search modules, actions (e.g. invoices, approve leave)...'
-                  : 'Search endpoints by description, path, or method...'
-              }
-              value={searchValue}
-              onChange={(e) => setSearchValue(e.target.value)}
-              className="flex-1"
-              aria-label="Search permissions"
+          {viewMode === 'simple' ? (
+            <Select
+              value={selectedDomain}
+              onChange={setSelectedDomain}
+              className="w-full sm:w-48"
+              aria-label="Filter by domain"
+              options={[
+                { value: 'all', label: 'All Domains' },
+                ...domains.map((d) => ({ value: d.key, label: d.label }))
+              ]}
             />
+          ) : (
+            <Select
+              value={methodFilter}
+              onChange={setMethodFilter}
+              className="w-full sm:w-36"
+              aria-label="Filter by HTTP method"
+              options={['ALL', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({
+                value: m,
+                label: m === 'ALL' ? 'All Methods' : m
+              }))}
+            />
+          )}
 
-            {rolesList.length > 0 && (
-              <Select
-                placeholder="Copy from existing role..."
-                className="w-full md:w-64"
-                suffixIcon={<CopyOutlined />}
-                onChange={handleCopyFromRole}
-                value={undefined}
-                aria-label="Copy permissions from another role"
-                options={rolesList.map((r: any) => ({
-                  value: r.id,
-                  label: r.displayName || r.name
-                }))}
-              />
-            )}
-          </div>
-
-          {/* Domain Filter Pills + Quick Presets */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {viewMode === 'simple' ? (
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by business domain">
-                <Button
-                  size="small"
-                  type={selectedDomain === 'all' ? 'primary' : 'default'}
-                  onClick={() => setSelectedDomain('all')}
-                  className="rounded-full"
-                >
-                  All Domains
-                </Button>
-                {domains.map((d) => (
-                  <Button
-                    key={d.key}
-                    size="small"
-                    type={selectedDomain === d.key ? 'primary' : 'default'}
-                    onClick={() => setSelectedDomain(d.key)}
-                    className="rounded-full"
-                  >
-                    {d.label}
-                  </Button>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by HTTP method">
-                {['ALL', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => (
-                  <Button
-                    key={m}
-                    size="small"
-                    type={methodFilter === m ? 'primary' : 'default'}
-                    onClick={() => setMethodFilter(m)}
-                    className="rounded-full"
-                  >
-                    {m}
-                  </Button>
-                ))}
-              </div>
-            )}
-
-            <Space wrap size="small">
-              <span className="text-xs text-slate-500 font-medium">Quick preset:</span>
-              <Button size="small" onClick={() => handleApplyGlobalPreset('view-only')}>
-                View Only
-              </Button>
-              <Button size="small" onClick={() => handleApplyGlobalPreset('standard')}>
-                Standard
-              </Button>
-              <Button size="small" onClick={() => handleApplyGlobalPreset('manager')}>
-                Manager
-              </Button>
-              <Button size="small" onClick={() => handleApplyGlobalPreset('full')}>
-                Full Access
-              </Button>
-              <Button size="small" danger onClick={() => handleApplyGlobalPreset('none')}>
-                Clear
-              </Button>
-            </Space>
-          </div>
+          <Dropdown menu={{ items: presetMenuItems }} trigger={['click']}>
+            <Button icon={<SlidersOutlined />}>
+              Presets <DownOutlined className="text-[10px]" />
+            </Button>
+          </Dropdown>
         </div>
-      </Card>
+      </div>
 
-      {/* Main Content */}
+      {/* Unified Table Matrix */}
       {viewMode === 'simple' ? (
         filteredDomains.length === 0 ? (
-          <Card className="rounded-xl border border-slate-200">
+          <div className="rounded-lg border border-slate-200 bg-white p-10">
             <Empty description="No matching modules found" />
-          </Card>
+          </div>
         ) : (
-          <Collapse
-            defaultActiveKey={filteredDomains.map((d) => d.key)}
-            className="bg-transparent border-0 flex flex-col gap-3"
-            items={filteredDomains.map((domain) => {
-              const domainIds = domain.modules.flatMap((m) =>
-                m.permissions.map((p) => p.id.toString())
-              );
-              const enabledInDomain = domainIds.filter((k) => activeIdSet.has(k)).length;
-              return {
-                key: domain.key,
-                className:
-                  'rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm mb-1',
-                label: (
-                  <div className="flex flex-wrap items-center justify-between gap-2 pr-2">
-                    <div>
-                      <span className="text-base font-semibold text-slate-900">
-                        {domain.label}
-                      </span>
-                      <span className="hidden sm:inline ml-2 text-xs text-slate-500 font-normal">
-                        {domain.description}
-                      </span>
-                    </div>
-                    <Tag color={enabledInDomain > 0 ? 'blue' : 'default'} className="m-0">
-                      {enabledInDomain} / {domainIds.length} active
-                    </Tag>
-                  </div>
-                ),
-                children: (
-                  <div className="overflow-x-auto -mx-4 -my-3">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wide">
-                          <th scope="col" className="px-4 py-3">
-                            Module
-                          </th>
-                          <th scope="col" className="px-3 py-3 text-center">
-                            Access Level
-                          </th>
-                          <th scope="col" className="px-3 py-3 text-center">
-                            View
-                          </th>
-                          <th scope="col" className="px-3 py-3 text-center">
-                            Create
-                          </th>
-                          <th scope="col" className="px-3 py-3 text-center">
-                            Edit
-                          </th>
-                          <th scope="col" className="px-3 py-3 text-center">
-                            Delete
-                          </th>
-                          <th scope="col" className="px-3 py-3 text-center">
-                            Approve / Special
-                          </th>
-                          <th scope="col" className="px-3 py-3 text-right">
-                            Partial
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {domain.modules.map((mod) => (
+          <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-[#111827]">
+                  <th scope="col" className="px-4 py-3">
+                    Module
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center w-28">
+                    Access
+                  </th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">
+                    View
+                  </th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">
+                    Create
+                  </th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">
+                    Edit
+                  </th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">
+                    Delete
+                  </th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">
+                    Special
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-right w-24">
+                    Partial
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredDomains.map((domain) => {
+                  const isCollapsed = collapsedDomains.has(domain.key);
+                  const domainIds = domain.modules.flatMap((m) =>
+                    m.permissions.map((p) => p.id.toString())
+                  );
+                  const enabledInDomain = domainIds.filter((k) =>
+                    activeIdSet.has(k)
+                  ).length;
+
+                  return (
+                    <Fragment key={domain.key}>
+                      <tr className="bg-slate-50/70 border-t border-slate-200">
+                        <td colSpan={8} className="px-4 py-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleDomainCollapse(domain.key)}
+                            className="w-full flex items-center justify-between gap-2 text-left bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0c66e4] rounded"
+                            aria-expanded={!isCollapsed}
+                          >
+                            <span className="flex items-center gap-2 text-xs font-semibold text-[#111827] uppercase tracking-wider">
+                              {isCollapsed ? (
+                                <RightOutlined className="text-[10px] text-slate-400" />
+                              ) : (
+                                <DownOutlined className="text-[10px] text-slate-400" />
+                              )}
+                              {domain.label}
+                            </span>
+                            <span className="text-xs text-slate-400 font-normal">
+                              {enabledInDomain} / {domainIds.length} active
+                            </span>
+                          </button>
+                        </td>
+                      </tr>
+                      {!isCollapsed &&
+                        domain.modules.map((mod) => (
                           <PermissionMatrixRow
                             key={mod.key}
                             module={mod}
@@ -570,20 +502,23 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
                             onOpenConfigure={(m) => setDrawerModule(m)}
                           />
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )
-              };
-            })}
-          />
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )
       ) : (
-        <Card className="rounded-xl border border-slate-200 shadow-sm">
+        <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
           {Object.keys(groupedAdvanced).length === 0 ? (
-            <Empty description="No matching API endpoints" />
+            <div className="p-10">
+              <Empty description="No matching API endpoints" />
+            </div>
           ) : (
             <Collapse
+              bordered={false}
+              className="bg-white"
               items={Object.keys(groupedAdvanced)
                 .sort()
                 .map((resource) => {
@@ -607,13 +542,13 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
                             }
                             aria-label={`Select all ${resource} permissions`}
                           />
-                          <span className="font-semibold text-slate-800 capitalize">
+                          <span className="text-sm font-medium text-[#111827] capitalize">
                             {resource}
                           </span>
                         </div>
-                        <Tag color={selectedCount > 0 ? 'blue' : 'default'} className="m-0">
+                        <span className="text-xs text-slate-400">
                           {selectedCount} / {resIds.length}
-                        </Tag>
+                        </span>
                       </div>
                     ),
                     children: (
@@ -623,7 +558,7 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
                           return (
                             <label
                               key={pid}
-                              className="flex items-start gap-3 py-2.5 px-2 cursor-pointer hover:bg-slate-50 rounded-md"
+                              className="flex items-start gap-3 py-2 px-2 cursor-pointer hover:bg-[#fafafa] rounded"
                             >
                               <Checkbox
                                 checked={activeIdSet.has(pid)}
@@ -633,17 +568,14 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
                                 className="mt-0.5"
                               />
                               <div className="min-w-0 flex-1">
-                                <div className="text-sm font-medium text-slate-800">
+                                <div className="text-sm text-[#1f2937]">
                                   {perm.description || perm.path}
                                 </div>
-                                <div className="flex flex-wrap items-center gap-2 mt-1">
-                                  <Tag
-                                    color={getMethodTagColor(perm.method)}
-                                    className="m-0 text-xs font-bold uppercase"
-                                  >
+                                <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                                  <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                                     {perm.method}
-                                  </Tag>
-                                  <code className="text-xs text-slate-500 font-mono">
+                                  </span>
+                                  <code className="text-[11px] text-slate-400 font-mono">
                                     {perm.path}
                                   </code>
                                 </div>
@@ -657,52 +589,46 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
                 })}
             />
           )}
-        </Card>
+        </div>
       )}
 
-      {/* Sticky Save & Diff Bar */}
+      {/* Minimal Sticky Save Bar */}
       {hasUnsavedChanges && (
         <div
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl rounded-xl border border-slate-200 bg-white/95 backdrop-blur shadow-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-3xl rounded-lg border border-slate-200 bg-white shadow-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
           role="region"
           aria-label="Unsaved permission changes"
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-slate-800">
-              Unsaved changes:
-            </span>
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="font-medium text-[#111827]">Unsaved changes</span>
             {diff.added.length > 0 && (
-              <Tag color="success" className="m-0">
-                +{diff.added.length} added
-              </Tag>
+              <span className="font-medium text-emerald-700">+{diff.added.length}</span>
             )}
             {diff.removed.length > 0 && (
-              <Tag color="error" className="m-0">
-                −{diff.removed.length} removed
-              </Tag>
+              <span className="font-medium text-rose-700">−{diff.removed.length}</span>
             )}
             {modifiedAttrModulesCount > 0 && (
-              <Tag color="blue" className="m-0">
-                {modifiedAttrModulesCount} attr module
-                {modifiedAttrModulesCount > 1 ? 's' : ''}
-              </Tag>
+              <span className="text-[#0c66e4]">
+                {modifiedAttrModulesCount} attr{modifiedAttrModulesCount > 1 ? 's' : ''}
+              </span>
             )}
             <Popover
               title="Pending Changes"
               trigger="click"
               content={reviewPopoverContent}
             >
-              <Button size="small" type="link" icon={<EyeOutlined />}>
+              <Button size="small" type="link" icon={<EyeOutlined />} className="px-1">
                 Review
               </Button>
             </Popover>
           </div>
 
-          <Space>
-            <Button icon={<UndoOutlined />} onClick={handleResetChanges}>
+          <Space size="small">
+            <Button size="small" icon={<UndoOutlined />} onClick={handleResetChanges}>
               Reset
             </Button>
             <Button
+              size="small"
               type="primary"
               icon={<SaveOutlined />}
               onClick={handleSubmit}
@@ -714,7 +640,6 @@ const RolePermissionForm = ({ id }: RolePermissionFormProps) => {
         </div>
       )}
 
-      {/* Partial Actions & Attributes Drawer */}
       <PartialAttributesDrawer
         open={!!drawerModule}
         onClose={() => setDrawerModule(null)}
