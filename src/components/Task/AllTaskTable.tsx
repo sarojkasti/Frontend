@@ -842,170 +842,156 @@ const AllTaskTable = ({
             <Collapse
               defaultActiveKey={projectContainers.map((p: any) => p.projectId)}
               style={{ background: "transparent", border: "none" }}
-            >
-              {projectContainers.map((pItem: any) => (
-                <Collapse.Panel
-                  key={pItem.projectId}
-                  header={
-                    <div
+              items={projectContainers.map((pItem: any) => ({
+                key: pItem.projectId,
+                label: (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      width: "100%",
+                      paddingRight: 12,
+                    }}
+                  >
+                    <Tooltip title="Project" placement="top">
+                      <Space align="center" style={{ cursor: "pointer" }}>
+                        <ProjectOutlined style={{ color: "#475569", fontSize: 16 }} />
+                        <Typography.Text style={{ fontSize: 15, fontWeight: 600, color: "#0f172a" }}>
+                          {pItem.projectName}
+                        </Typography.Text>
+                      </Space>
+                    </Tooltip>
+                    <Tag
                       style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        width: "100%",
-                        paddingRight: 12,
+                        borderRadius: 12,
+                        fontWeight: 500,
+                        color: "#475569",
+                        backgroundColor: "#e2e8f0",
+                        borderColor: "#cbd5e1",
                       }}
                     >
-                      <Tooltip title="Project" placement="top">
-                        <Space align="center" style={{ cursor: "pointer" }}>
-                          <ProjectOutlined style={{ color: "#475569", fontSize: 16 }} />
-                          <Typography.Text style={{ fontSize: 15, fontWeight: 600, color: "#0f172a" }}>
-                            {pItem.projectName}
-                          </Typography.Text>
-                        </Space>
-                      </Tooltip>
-                      <Tag
-                        style={{
-                          borderRadius: 12,
-                          fontWeight: 500,
-                          color: "#475569",
-                          backgroundColor: "#e2e8f0",
-                          borderColor: "#cbd5e1",
-                        }}
-                      >
-                        {pItem.totalTasks} tasks
-                      </Tag>
-                    </div>
-                  }
-                  style={{
-                    marginBottom: 12,
-                    background: "#f8fafc",
-                    borderRadius: 8,
-                    border: "1px solid #e2e8f0",
-                    boxShadow: "0 1px 2px rgba(0,0,0,0.02)",
-                    overflow: "hidden",
-                  }}
-                >
-                  {/* If flat project (no custom supers/groups), render table directly! */}
-                  {pItem.isFlat ? (
-                    renderTable(pItem.tasks)
-                  ) : (
-                    <Collapse
-                      defaultActiveKey={pItem.supers.map((s: any) => s.superId)}
-                      style={{ background: "transparent", border: "none" }}
-                    >
-                      {pItem.supers.map((superItem: any) => (
-                        <Collapse.Panel
-                          key={superItem.superId}
-                          header={
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                width: "100%",
-                                paddingRight: 12,
-                              }}
-                            >
-                              <Tooltip title="Super Project" placement="top">
-                                <Space align="center" style={{ cursor: "pointer" }}>
-                                  <AppstoreOutlined style={{ color: "#3b82f6", fontSize: 15 }} />
-                                  <Typography.Text
-                                    style={{ fontSize: 14, fontWeight: 600, color: "#1e293b" }}
-                                  >
-                                    {superItem.superName}
-                                  </Typography.Text>
-                                </Space>
-                              </Tooltip>
-                              <Tag
-                                style={{
-                                  borderRadius: 12,
-                                  fontWeight: 500,
-                                  color: "#2563eb",
-                                  backgroundColor: "#eff6ff",
-                                  borderColor: "#dbeafe",
-                                }}
-                              >
-                                {superItem.totalTasks} tasks
-                              </Tag>
-                            </div>
-                          }
+                      {pItem.totalTasks} tasks
+                    </Tag>
+                  </div>
+                ),
+                style: {
+                  marginBottom: 12,
+                  background: "#f8fafc",
+                  borderRadius: 8,
+                  border: "1px solid #e2e8f0",
+                  boxShadow: "0 1px 2px rgba(0,0,0,0.02)",
+                  overflow: "hidden",
+                },
+                children: pItem.isFlat ? (
+                  renderTable(pItem.tasks)
+                ) : (
+                  <Collapse
+                    defaultActiveKey={pItem.supers.map((s: any) => s.superId)}
+                    style={{ background: "transparent", border: "none" }}
+                    items={pItem.supers.map((superItem: any) => ({
+                      key: superItem.superId,
+                      label: (
+                        <div
                           style={{
-                            marginBottom: 8,
-                            background: "#ffffff",
-                            borderRadius: 6,
-                            border: "1px solid #f1f5f9",
-                            overflow: "hidden",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            width: "100%",
+                            paddingRight: 12,
                           }}
                         >
-                          {/* If single group with matching/default name, render table directly! */}
-                          {superItem.isSingleGroup ? (
-                            renderTable(superItem.tasks)
-                          ) : (
-                            <Collapse
-                              defaultActiveKey={superItem.groups.map((g: any) => g.groupId)}
-                              style={{ background: "transparent", border: "none" }}
-                            >
-                              {superItem.groups.map((groupItem: any) => (
-                                <Collapse.Panel
-                                  key={groupItem.groupId}
-                                  header={
-                                    <div
+                          <Tooltip title="Super Project" placement="top">
+                            <Space align="center" style={{ cursor: "pointer" }}>
+                              <AppstoreOutlined style={{ color: "#3b82f6", fontSize: 15 }} />
+                              <Typography.Text
+                                style={{ fontSize: 14, fontWeight: 600, color: "#1e293b" }}
+                              >
+                                {superItem.superName}
+                              </Typography.Text>
+                            </Space>
+                          </Tooltip>
+                          <Tag
+                            style={{
+                              borderRadius: 12,
+                              fontWeight: 500,
+                              color: "#2563eb",
+                              backgroundColor: "#eff6ff",
+                              borderColor: "#dbeafe",
+                            }}
+                          >
+                            {superItem.totalTasks} tasks
+                          </Tag>
+                        </div>
+                      ),
+                      style: {
+                        marginBottom: 8,
+                        background: "#ffffff",
+                        borderRadius: 6,
+                        border: "1px solid #f1f5f9",
+                        overflow: "hidden",
+                      },
+                      children: superItem.isSingleGroup ? (
+                        renderTable(superItem.tasks)
+                      ) : (
+                        <Collapse
+                          defaultActiveKey={superItem.groups.map((g: any) => g.groupId)}
+                          style={{ background: "transparent", border: "none" }}
+                          items={superItem.groups.map((groupItem: any) => ({
+                            key: groupItem.groupId,
+                            label: (
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  width: "100%",
+                                  paddingRight: 12,
+                                }}
+                              >
+                                <Tooltip title="Task Group" placement="top">
+                                  <Space align="center" style={{ cursor: "pointer" }}>
+                                    <FolderOutlined style={{ color: "#64748b", fontSize: 14 }} />
+                                    <Typography.Text
                                       style={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "space-between",
-                                        width: "100%",
-                                        paddingRight: 12,
+                                        fontSize: 13,
+                                        fontWeight: 500,
+                                        color: "#334155",
                                       }}
                                     >
-                                      <Tooltip title="Task Group" placement="top">
-                                        <Space align="center" style={{ cursor: "pointer" }}>
-                                          <FolderOutlined style={{ color: "#64748b", fontSize: 14 }} />
-                                          <Typography.Text
-                                            style={{
-                                              fontSize: 13,
-                                              fontWeight: 500,
-                                              color: "#334155",
-                                            }}
-                                          >
-                                            {groupItem.groupName}
-                                          </Typography.Text>
-                                        </Space>
-                                      </Tooltip>
-                                      <Tag
-                                        style={{
-                                          borderRadius: 12,
-                                          fontWeight: 500,
-                                          color: "#64748b",
-                                          backgroundColor: "#fafafa",
-                                          borderColor: "#f0f0f0",
-                                        }}
-                                      >
-                                        {groupItem.tasks.length} tasks
-                                      </Tag>
-                                    </div>
-                                  }
+                                      {groupItem.groupName}
+                                    </Typography.Text>
+                                  </Space>
+                                </Tooltip>
+                                <Tag
                                   style={{
-                                    marginBottom: 6,
-                                    background: "#fafafa",
-                                    borderRadius: 6,
-                                    border: "1px solid #f0f0f0",
-                                    overflow: "hidden",
+                                    borderRadius: 12,
+                                    fontWeight: 500,
+                                    color: "#64748b",
+                                    backgroundColor: "#fafafa",
+                                    borderColor: "#f0f0f0",
                                   }}
                                 >
-                                  {renderTable(groupItem.tasks)}
-                                </Collapse.Panel>
-                              ))}
-                            </Collapse>
-                          )}
-                        </Collapse.Panel>
-                      ))}
-                    </Collapse>
-                  )}
-                </Collapse.Panel>
-              ))}
-            </Collapse>
+                                  {groupItem.tasks.length} tasks
+                                </Tag>
+                              </div>
+                            ),
+                            style: {
+                              marginBottom: 6,
+                              background: "#fafafa",
+                              borderRadius: 6,
+                              border: "1px solid #f0f0f0",
+                              overflow: "hidden",
+                            },
+                            children: renderTable(groupItem.tasks),
+                          }))}
+                        />
+                      ),
+                    }))}
+                  />
+                ),
+              }))}
+            />
           )}
         </Card>
 

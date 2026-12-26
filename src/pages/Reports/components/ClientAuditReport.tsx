@@ -549,8 +549,9 @@ export const ClientAuditReport: React.FC<ClientAuditReportProps> = ({ onBack }) 
               children: (
                 <div className="space-y-4 pt-2">
                   {isLoading ? (
-                    <div className="py-16 text-center">
-                      <Spin size="large" tip="Scanning entire client database with fuzzy logic..." />
+                    <div className="flex flex-col items-center gap-2 py-16">
+                      <Spin size="large" />
+                      <span className="text-xs text-slate-500">Scanning entire client database with fuzzy logic...</span>
                     </div>
                   ) : filteredPairs.length === 0 ? (
                     <Empty

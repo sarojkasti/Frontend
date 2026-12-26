@@ -2086,109 +2086,103 @@ const TaskTable = ({
             <Collapse
               defaultActiveKey={groupedContainers.map((s) => s.id)}
               style={{ background: "transparent", border: "none" }}
-            >
-              {groupedContainers.map((superItem) => (
-                <Collapse.Panel
-                  key={superItem.id}
-                  header={
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", paddingRight: 12 }}>
-                      <Tooltip title="Super Project" placement="top">
-                        <Space align="center" style={{ cursor: "pointer" }}>
-                          <AppstoreOutlined style={{ color: "#3b82f6", fontSize: 16 }} />
-                          <Typography.Text style={{ fontSize: 15, fontWeight: 600, color: "#1e293b" }}>
-                            {superItem.name}
-                          </Typography.Text>
-                        </Space>
-                      </Tooltip>
-                      <Tag style={{ borderRadius: 12, fontWeight: 500, color: "#2563eb", backgroundColor: "#eff6ff", borderColor: "#dbeafe" }}>
-                        {superItem.totalTasks} tasks
-                      </Tag>
-                    </div>
-                  }
-                  style={{
-                    marginBottom: 12,
-                    background: "#f8fafc",
-                    borderRadius: 8,
-                    border: "1px solid #e2e8f0",
-                    boxShadow: "0 1px 2px rgba(0,0,0,0.02)",
-                    overflow: "hidden"
-                  }}
-                >
-                  {superItem.isSingleGroup ? (
-                    <ResponsiveTable
-                      loading={loading}
-                      components={{ body: { cell: EditableCell } }}
-                      columns={mergedColumns}
-                      dataSource={superItem.tasks}
-                      rowSelection={isMobile ? undefined : rowSelection}
-                      rowKey="id"
-                      size="small"
-                      bordered={false}
-                      pagination={false}
-                      renderMobileCard={renderMobileTaskCard}
-                      expandable={{
-                        defaultExpandAllRows: true,
-                        expandRowByClick: false,
-                        indentSize: 20,
-                        rowExpandable: (record: any) => Array.isArray(record.children) && record.children.length > 0
-                      }}
-                    />
-                  ) : (
-                    <Collapse
-                      defaultActiveKey={superItem.groups.map((g: any) => g.id)}
-                      style={{ background: "transparent", border: "none" }}
-                    >
-                      {superItem.groups.map((groupItem: any) => (
-                        <Collapse.Panel
-                          key={groupItem.id}
-                          header={
-                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", paddingRight: 12 }}>
-                              <Tooltip title="Task Group" placement="top">
-                                <Space align="center" style={{ cursor: "pointer" }}>
-                                  <FolderOutlined style={{ color: "#64748b", fontSize: 15 }} />
-                                  <Typography.Text style={{ fontSize: 14, fontWeight: 500, color: "#334155" }}>
-                                    {groupItem.name}
-                                  </Typography.Text>
-                                </Space>
-                              </Tooltip>
-                              <Tag style={{ borderRadius: 12, fontWeight: 500, color: "#64748b", backgroundColor: "#ffffff", borderColor: "#e2e8f0" }}>
-                                {groupItem.tasks.length} tasks
-                              </Tag>
-                            </div>
-                          }
-                          style={{
-                            marginBottom: 8,
-                            background: "#ffffff",
-                            borderRadius: 6,
-                            border: "1px solid #f1f5f9",
-                            overflow: "hidden"
+              items={groupedContainers.map((superItem) => ({
+                key: superItem.id,
+                label: (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", paddingRight: 12 }}>
+                    <Tooltip title="Super Project" placement="top">
+                      <Space align="center" style={{ cursor: "pointer" }}>
+                        <AppstoreOutlined style={{ color: "#3b82f6", fontSize: 16 }} />
+                        <Typography.Text style={{ fontSize: 15, fontWeight: 600, color: "#1e293b" }}>
+                          {superItem.name}
+                        </Typography.Text>
+                      </Space>
+                    </Tooltip>
+                    <Tag style={{ borderRadius: 12, fontWeight: 500, color: "#2563eb", backgroundColor: "#eff6ff", borderColor: "#dbeafe" }}>
+                      {superItem.totalTasks} tasks
+                    </Tag>
+                  </div>
+                ),
+                style: {
+                  marginBottom: 12,
+                  background: "#f8fafc",
+                  borderRadius: 8,
+                  border: "1px solid #e2e8f0",
+                  boxShadow: "0 1px 2px rgba(0,0,0,0.02)",
+                  overflow: "hidden"
+                },
+                children: superItem.isSingleGroup ? (
+                  <ResponsiveTable
+                    loading={loading}
+                    components={{ body: { cell: EditableCell } }}
+                    columns={mergedColumns}
+                    dataSource={superItem.tasks}
+                    rowSelection={isMobile ? undefined : rowSelection}
+                    rowKey="id"
+                    size="small"
+                    bordered={false}
+                    pagination={false}
+                    renderMobileCard={renderMobileTaskCard}
+                    expandable={{
+                      defaultExpandAllRows: true,
+                      expandRowByClick: false,
+                      indentSize: 20,
+                      rowExpandable: (record: any) => Array.isArray(record.children) && record.children.length > 0
+                    }}
+                  />
+                ) : (
+                  <Collapse
+                    defaultActiveKey={superItem.groups.map((g: any) => g.id)}
+                    style={{ background: "transparent", border: "none" }}
+                    items={superItem.groups.map((groupItem: any) => ({
+                      key: groupItem.id,
+                      label: (
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", paddingRight: 12 }}>
+                          <Tooltip title="Task Group" placement="top">
+                            <Space align="center" style={{ cursor: "pointer" }}>
+                              <FolderOutlined style={{ color: "#64748b", fontSize: 15 }} />
+                              <Typography.Text style={{ fontSize: 14, fontWeight: 500, color: "#334155" }}>
+                                {groupItem.name}
+                              </Typography.Text>
+                            </Space>
+                          </Tooltip>
+                          <Tag style={{ borderRadius: 12, fontWeight: 500, color: "#64748b", backgroundColor: "#ffffff", borderColor: "#e2e8f0" }}>
+                            {groupItem.tasks.length} tasks
+                          </Tag>
+                        </div>
+                      ),
+                      style: {
+                        marginBottom: 8,
+                        background: "#ffffff",
+                        borderRadius: 6,
+                        border: "1px solid #f1f5f9",
+                        overflow: "hidden"
+                      },
+                      children: (
+                        <ResponsiveTable
+                          loading={loading}
+                          components={{ body: { cell: EditableCell } }}
+                          columns={mergedColumns}
+                          dataSource={groupItem.tasks}
+                          rowSelection={isMobile ? undefined : rowSelection}
+                          rowKey="id"
+                          size="small"
+                          bordered={false}
+                          pagination={false}
+                          renderMobileCard={renderMobileTaskCard}
+                          expandable={{
+                            defaultExpandAllRows: true,
+                            expandRowByClick: false,
+                            indentSize: 20,
+                            rowExpandable: (record: any) => Array.isArray(record.children) && record.children.length > 0
                           }}
-                        >
-                          <ResponsiveTable
-                            loading={loading}
-                            components={{ body: { cell: EditableCell } }}
-                            columns={mergedColumns}
-                            dataSource={groupItem.tasks}
-                            rowSelection={isMobile ? undefined : rowSelection}
-                            rowKey="id"
-                            size="small"
-                            bordered={false}
-                            pagination={false}
-                            renderMobileCard={renderMobileTaskCard}
-                            expandable={{
-                              defaultExpandAllRows: true,
-                              expandRowByClick: false,
-                              indentSize: 20,
-                              rowExpandable: (record: any) => Array.isArray(record.children) && record.children.length > 0
-                            }}
-                          />
-                        </Collapse.Panel>
-                      ))}
-                    </Collapse>
-                  )}
-                </Collapse.Panel>
-              ))}
-            </Collapse>
+                        />
+                      ),
+                    }))}
+                  />
+                ),
+              }))}
+            />
           )}
         </Form>
       </Card>

@@ -498,8 +498,9 @@ const CourseDetailPage: React.FC = () => {
 
   if (courseLoading) {
     return (
-      <div className="flex justify-center py-20">
-        <Spin size="large" tip="Loading course details..." />
+      <div className="flex flex-col items-center justify-center gap-2 py-20">
+        <Spin size="large" />
+        <span className="text-xs text-slate-500">Loading course details...</span>
       </div>
     );
   }

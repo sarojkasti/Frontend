@@ -37,7 +37,10 @@ const SignoffDetails: React.FC<SignoffDetailsProps> = ({ projectId }) => {
   if (isLoading) {
     return (
       <Card>
-        <Spin tip="Loading sign-off details..." />
+        <div className="flex flex-col items-center gap-2 py-6">
+          <Spin size="large" />
+          <span className="text-xs text-slate-500">Loading sign-off details...</span>
+        </div>
       </Card>
     );
   }

@@ -118,8 +118,9 @@ const CourseCatalog: React.FC<CourseCatalogProps> = ({ mode = "studio" }) => {
 
       {/* Courses Grid */}
       {isLoading ? (
-        <div className="text-center py-12">
-          <Spin size="large" tip="Loading courses..." />
+        <div className="flex flex-col items-center gap-2 py-12">
+          <Spin size="large" />
+          <span className="text-xs text-slate-500">Loading courses...</span>
         </div>
       ) : visibleCourses.length === 0 ? (
         <Empty

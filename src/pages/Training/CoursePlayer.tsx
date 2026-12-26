@@ -200,8 +200,9 @@ const CoursePlayerPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center items-center py-20">
-        <Spin size="large" tip="Loading course player..." />
+      <div className="flex flex-col items-center justify-center gap-2 py-20">
+        <Spin size="large" />
+        <span className="text-xs text-slate-500">Loading course player...</span>
       </div>
     );
   }

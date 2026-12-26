@@ -177,8 +177,9 @@ const ClientView: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
-        <Spin size="large" tip="Loading client profile..." />
+      <div className="flex flex-col items-center justify-center gap-2" style={{ minHeight: '60vh' }}>
+        <Spin size="large" />
+        <span className="text-xs text-slate-500">Loading client profile...</span>
       </div>
     );
   }

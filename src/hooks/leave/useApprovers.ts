@@ -1,9 +1,7 @@
 
 import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
+import { apiClient } from '@/lib/apiClient';
 import { useSession } from '../../context/SessionContext';
-
-const backendURI = import.meta.env.VITE_BACKEND_URI;
 
 export interface Approver {
   id: string;
@@ -20,10 +18,11 @@ export interface Approver {
 const fetchManagersAndAdmins = async (
   role: string
 ): Promise<Approver[]> => {
+  if (!role || !role.trim()) {
+    return [];
+  }
   try {
-    const usersResponse = await axios.get(
-      `${backendURI}/users/role/${role}`
-    );
+    const usersResponse = await apiClient.get(`/users/role/${role}`);
 
     return usersResponse.data.results || usersResponse.data || [];
   } catch (error) {
@@ -51,7 +50,7 @@ export const useApprovers = () => {
   } else if (userRole === 'administrator') {
     adminrole = 'superuser';
   } else if (userRole === 'superuser') {
-    adminrole = ''
+    adminrole = 'superuser';
   }
 
   return useQuery({
@@ -59,7 +58,7 @@ export const useApprovers = () => {
 
     queryFn: () => fetchManagersAndAdmins(adminrole),
 
-    enabled: !!userRole,
+    enabled: !!userRole && !!adminrole,
 
     staleTime: 5 * 60 * 1000,
 

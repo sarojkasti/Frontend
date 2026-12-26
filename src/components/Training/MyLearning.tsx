@@ -102,8 +102,9 @@ const MyLearning: React.FC = () => {
     <div className="space-y-4">
       <Card title="Enrolled LMS Courses" size="small" className="shadow-sm border-gray-100">
         {isLoadingCourses ? (
-          <div className="text-center py-8">
-            <Spin tip="Loading your courses..." />
+          <div className="flex flex-col items-center gap-2 py-8">
+            <Spin size="large" />
+            <span className="text-xs text-slate-500">Loading your courses...</span>
           </div>
         ) : lmsCourses.length === 0 ? (
           <Empty description="No self-paced LMS courses assigned yet." />

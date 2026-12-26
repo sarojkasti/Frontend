@@ -8,6 +8,7 @@ import {
   Card,
   Col,
   Form,
+  Input,
   Modal,
   Row,
   Select,
@@ -16,7 +17,6 @@ import {
   message,
 } from "antd";
 import { useState, useEffect } from "react";
-import ReactQuill from "react-quill";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { useSession } from "@/context/SessionContext";
 import { getFilteredApprovers } from '@/utils/approver';
@@ -401,15 +401,17 @@ const OWorklogForm = () => {
                             minuteStep={1}
                             placeholder="Start time"
                             style={{ width: '100%' }}
-                            onSelect={(time) => {
-                              form.setFieldsValue({
-                                timeEntries: {
-                                  [field.name]: { startTime: time },
-                                },
-                              });
-                              form.validateFields([
-                                ["timeEntries", field.name, "startTime"],
-                              ]);
+                            onCalendarChange={(time) => {
+                              if (time) {
+                                form.setFieldsValue({
+                                  timeEntries: {
+                                    [field.name]: { startTime: time },
+                                  },
+                                });
+                                form.validateFields([
+                                  ["timeEntries", field.name, "startTime"],
+                                ]);
+                              }
                             }}
                             onChange={(time) => {
                               if (time) {
@@ -456,13 +458,15 @@ const OWorklogForm = () => {
                             minuteStep={1}
                             placeholder="End time"
                             style={{ width: '100%' }}
-                            onSelect={(time) => {
-                              form.setFieldsValue({
-                                timeEntries: { [field.name]: { endTime: time } },
-                              });
-                              form.validateFields([
-                                ["timeEntries", field.name, "endTime"],
-                              ]);
+                            onCalendarChange={(time) => {
+                              if (time) {
+                                form.setFieldsValue({
+                                  timeEntries: { [field.name]: { endTime: time } },
+                                });
+                                form.validateFields([
+                                  ["timeEntries", field.name, "endTime"],
+                                ]);
+                              }
                             }}
                             onChange={(time) => {
                               if (time) {
@@ -523,35 +527,10 @@ const OWorklogForm = () => {
                           ]}
                           style={{ marginBottom: 0 }}
                         >
-                          <div className="quill-container" style={{ overflow: 'hidden' }}>
-                            <ReactQuill
-                              theme="snow"
-                              style={{ 
-                                height: 120, 
-                                borderRadius: '6px',
-                                maxWidth: '100%'
-                              }}
-                              modules={{
-                                toolbar: [
-                                  ['bold', 'italic', 'underline'],
-                                  [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-                                  ['clean']
-                                ]
-                              }}
-                              placeholder="Enter your worklog description here..."
-                              onChange={(value) => {
-                                form.setFieldValue(
-                                  ["timeEntries", field.name, "description"],
-                                  value
-                                );
-                              }}
-                              value={form.getFieldValue([
-                                "timeEntries",
-                                field.name,
-                                "description",
-                              ])}
-                            />
-                          </div>
+                          <Input.TextArea
+                            autoSize={{ minRows: 3, maxRows: 6 }}
+                            placeholder="Describe work completed..."
+                          />
                         </Form.Item>
                       </Col>
                     </Row>

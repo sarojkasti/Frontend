@@ -287,8 +287,9 @@ const LeaveBalanceManagement: React.FC = () => {
 
   if (isLoadingLeaveTypes || isUsersLoading) {
     return (
-      <div style={{ textAlign: 'center', padding: '50px' }}>
-        <Spin size="large" tip="Loading..." />
+      <div className="flex flex-col items-center gap-2 py-12">
+        <Spin size="large" />
+        <span className="text-xs text-slate-500">Loading...</span>
       </div>
     );
   }
