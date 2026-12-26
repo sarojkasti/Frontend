@@ -24,6 +24,7 @@ export const useUpdateUserPermissions = () => {
     }) => updateUserPermissions(payload),
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ['user-permissions', vars.userId] });
+      queryClient.invalidateQueries({ queryKey: ['permission-audit-logs'] });
       queryClient.invalidateQueries({ queryKey: ['profile'] });
       queryClient.invalidateQueries({ queryKey: ['user', vars.userId] });
     }
@@ -36,6 +37,7 @@ export const useResetUserPermissions = () => {
     mutationFn: (userId: string) => resetUserPermissions(userId),
     onSuccess: (_data, userId) => {
       queryClient.invalidateQueries({ queryKey: ['user-permissions', userId] });
+      queryClient.invalidateQueries({ queryKey: ['permission-audit-logs'] });
       queryClient.invalidateQueries({ queryKey: ['profile'] });
       queryClient.invalidateQueries({ queryKey: ['user', userId] });
     }

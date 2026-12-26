@@ -109,3 +109,25 @@ export const updateRoleAttributes = async ({
   return response.data;
 };
 
+export interface PermissionAuditLogItem {
+  id: string;
+  targetType: 'role' | 'user';
+  targetId: string;
+  targetName?: string | null;
+  actorId?: string | null;
+  actorName?: string | null;
+  action: string;
+  summary: string;
+  changes?: Record<string, any>;
+  createdAt: string;
+}
+
+export const fetchPermissionAuditLogs = async (params: {
+  targetType?: 'role' | 'user';
+  targetId?: string;
+  limit?: number;
+}): Promise<PermissionAuditLogItem[]> => {
+  const response = await apiClient.get('/permissions/audit-logs', { params });
+  return response.data;
+};
+

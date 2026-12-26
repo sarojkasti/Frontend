@@ -12,14 +12,18 @@ import {
   Select,
   Space,
   Spin,
+  Tabs,
   message
 } from 'antd';
 import dayjs, { Dayjs } from 'dayjs';
 import {
   AppstoreOutlined,
   ClockCircleOutlined,
+  CloseOutlined,
   CodeOutlined,
   DownOutlined,
+  HistoryOutlined,
+  PlusOutlined,
   RightOutlined,
   SaveOutlined,
   SearchOutlined,
@@ -31,6 +35,7 @@ import {
   useUpdateUserPermissions,
   useUserPermissions
 } from '@/hooks/permission/useUserPermissions';
+import { usePermissionAuditLogs } from '@/hooks/permission/usePermissionAuditLogs';
 import {
   CatalogModule,
   DURATION_PRESETS,
@@ -52,6 +57,13 @@ interface UserPermissionOverridePanelProps {
   userId: string;
 }
 
+const ACTION_LABELS: Record<string, string> = {
+  user_overrides_updated: 'Overrides updated',
+  user_overrides_reset: 'Reset to role defaults',
+  role_attributes_updated: 'Role attributes updated',
+  role_permissions_updated: 'Role permissions updated'
+};
+
 const UserPermissionOverridePanel = ({
   userId
 }: UserPermissionOverridePanelProps) => {
@@ -64,26 +76,31 @@ const UserPermissionOverridePanel = ({
     isLoading: loadingUserState,
     error: userStateError
   } = useUserPermissions(userId);
+  const {
+    data: auditLogs = [],
+    isLoading: loadingLogs
+  } = usePermissionAuditLogs({ targetType: 'user', targetId: userId, limit: 50 });
+
   const updateUserPerms = useUpdateUserPermissions();
   const resetUserPerms = useResetUserPermissions();
 
+  const [activeSubTab, setActiveSubTab] = useState<'permissions' | 'logs'>('permissions');
   const [viewMode, setViewMode] = useState<'simple' | 'advanced'>('simple');
   const [searchValue, setSearchValue] = useState('');
   const [selectedDomain, setSelectedDomain] = useState<string>('all');
   const [methodFilter, setMethodFilter] = useState<string>('ALL');
   const [collapsedDomains, setCollapsedDomains] = useState<Set<string>>(new Set());
-  const [overrideMap, setOverrideMap] = useState<Map<string, OverrideEffect>>(
-    new Map()
-  );
-  const [initialOverrideMap, setInitialOverrideMap] = useState<
-    Map<string, OverrideEffect>
-  >(new Map());
-  const [overrideExpiryMap, setOverrideExpiryMap] = useState<
-    Map<string, string | null>
-  >(new Map());
-  const [durationPreset, setDurationPreset] =
-    useState<DurationPresetKey>('permanent');
+
+  const [overrideMap, setOverrideMap] = useState<Map<string, OverrideEffect>>(new Map());
+  const [initialOverrideMap, setInitialOverrideMap] = useState<Map<string, OverrideEffect>>(new Map());
+  const [overrideExpiryMap, setOverrideExpiryMap] = useState<Map<string, string | null>>(new Map());
+  const [durationPreset, setDurationPreset] = useState<DurationPresetKey>('permanent');
   const [customExpiryDate, setCustomExpiryDate] = useState<Dayjs | null>(null);
+
+  // Quick Add state
+  const [quickPermId, setQuickPermId] = useState<string | undefined>(undefined);
+  const [quickEffect, setQuickEffect] = useState<OverrideEffect>('allow');
+
   const [userAttrs, setUserAttrs] = useState<ModuleAttributesMap>({});
   const [initialUserAttrs, setInitialUserAttrs] = useState<ModuleAttributesMap>({});
   const [drawerModule, setDrawerModule] = useState<CatalogModule | null>(null);
@@ -108,6 +125,14 @@ const UserPermissionOverridePanel = ({
   }, [userPermState]);
 
   const permissions: PermissionRecord[] = allPermissions?.results || [];
+  const permLookup = useMemo(() => {
+    const map = new Map<string, PermissionRecord>();
+    permissions.forEach((p) => {
+      if (p?.id) map.set(p.id.toString(), p);
+    });
+    return map;
+  }, [permissions]);
+
   const roleIdSet = useMemo(
     () => new Set((userPermState?.rolePermissionIds || []).map((k) => k.toString())),
     [userPermState?.rolePermissionIds]
@@ -195,6 +220,12 @@ const UserPermissionOverridePanel = ({
     (k) => Object.keys(userAttrs[k] || {}).length > 0
   ).length;
 
+  const getSelectedExpiryIso = () =>
+    computeExpiryFromPreset(
+      durationPreset,
+      customExpiryDate ? customExpiryDate.endOf('day').toISOString() : null
+    );
+
   const toggleDomainCollapse = (domainKey: string) => {
     setCollapsedDomains((prev) => {
       const next = new Set(prev);
@@ -203,12 +234,6 @@ const UserPermissionOverridePanel = ({
       return next;
     });
   };
-
-  const getSelectedExpiryIso = () =>
-    computeExpiryFromPreset(
-      durationPreset,
-      customExpiryDate ? customExpiryDate.endOf('day').toISOString() : null
-    );
 
   const handleSetOverride = (permId: string, effect: OverrideEffect | null) => {
     const expiryIso = getSelectedExpiryIso();
@@ -240,6 +265,13 @@ const UserPermissionOverridePanel = ({
       }
       return next;
     });
+  };
+
+  const handleQuickAdd = () => {
+    if (!quickPermId) return;
+    handleSetOverride(quickPermId, quickEffect);
+    setQuickPermId(undefined);
+    message.success('Added to pending overrides. Click Save Overrides to apply.');
   };
 
   const handleToggleUserBucket = (
@@ -326,6 +358,7 @@ const UserPermissionOverridePanel = ({
       await resetUserPerms.mutateAsync(userId);
       setOverrideMap(new Map());
       setInitialOverrideMap(new Map());
+      setOverrideExpiryMap(new Map());
       setUserAttrs({});
       setInitialUserAttrs({});
       message.success('Reset to role defaults.');
@@ -358,143 +391,227 @@ const UserPermissionOverridePanel = ({
   const hasAnyOverride =
     extraGrantsCount > 0 || revokedCount > 0 || customAttrsCount > 0;
 
-  return (
-    <div className="flex flex-col gap-4 pb-20">
-      {/* Minimal Header & Single-row Toolbar */}
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex flex-wrap items-baseline gap-2.5">
-            <span className="text-sm font-medium text-[#111827]">
-              Base Role: {userPermState.role?.displayName || userPermState.role?.name || 'None'}
-            </span>
-            <span className="text-xs text-slate-500">
-              {userPermState.rolePermissionIds.length} inherited
-            </span>
-            {extraGrantsCount > 0 && (
-              <span className="text-xs font-medium text-emerald-700">
-                +{extraGrantsCount} granted
-              </span>
-            )}
-            {revokedCount > 0 && (
-              <span className="text-xs font-medium text-rose-700">
-                −{revokedCount} revoked
-              </span>
-            )}
-            {customAttrsCount > 0 && (
-              <span className="text-xs font-medium text-[#0c66e4]">
-                {customAttrsCount} custom attr{customAttrsCount > 1 ? 's' : ''}
-              </span>
-            )}
-            {activeExpiringCount > 0 && (
-              <span className="text-xs text-slate-500">
-                <ClockCircleOutlined className="mr-1" />
-                {activeExpiringCount} time-bound
-              </span>
-            )}
-          </div>
+  const activeOverrideEntries = Array.from(overrideMap.entries());
 
-          <div className="flex items-center gap-2 shrink-0">
-            {hasAnyOverride && (
-              <Popconfirm
-                title="Reset to role defaults?"
-                description="Removes all grants, revocations, and custom attributes for this user."
-                onConfirm={handleResetToRoleDefaults}
-                okText="Reset"
-                cancelText="Cancel"
-              >
-                <Button
-                  size="small"
-                  type="text"
-                  icon={<UndoOutlined />}
-                  loading={resetUserPerms.isPending}
-                  className="text-slate-600 hover:text-rose-600"
-                >
-                  Reset
-                </Button>
-              </Popconfirm>
-            )}
-            <Button
-              type="primary"
-              icon={<SaveOutlined />}
-              onClick={handleSave}
-              loading={updateUserPerms.isPending}
-            >
-              Save Overrides
-            </Button>
-          </div>
+  const quickSelectOptions = permissions.map((p) => {
+    const inRole = roleIdSet.has(p.id.toString());
+    return {
+      value: p.id.toString(),
+      label: `${p.description || p.path} (${(p.method || '').toUpperCase()} · ${p.resource || 'other'}${inRole ? ' · In role' : ''})`
+    };
+  });
+
+  const permissionsContent = (
+    <div className="flex flex-col gap-4 pb-20">
+      {/* Header Summary */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <span className="text-sm font-medium text-[#111827]">
+            Base Role: {userPermState.role?.displayName || userPermState.role?.name || 'None'}
+          </span>
+          <span className="text-xs text-slate-500">
+            {userPermState.rolePermissionIds.length} inherited
+          </span>
+          {extraGrantsCount > 0 && (
+            <span className="text-xs font-medium text-emerald-700">
+              +{extraGrantsCount} granted
+            </span>
+          )}
+          {revokedCount > 0 && (
+            <span className="text-xs font-medium text-rose-700">
+              −{revokedCount} revoked
+            </span>
+          )}
+          {customAttrsCount > 0 && (
+            <span className="text-xs font-medium text-[#0c66e4]">
+              {customAttrsCount} custom attr{customAttrsCount > 1 ? 's' : ''}
+            </span>
+          )}
+          {activeExpiringCount > 0 && (
+            <span className="text-xs text-slate-500">
+              <ClockCircleOutlined className="mr-1" />
+              {activeExpiringCount} time-bound
+            </span>
+          )}
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <Input
-            allowClear
-            prefix={<SearchOutlined className="text-slate-400" />}
-            placeholder="Search modules or actions..."
-            value={searchValue}
-            onChange={(e) => setSearchValue(e.target.value)}
-            className="flex-1"
-            aria-label="Search user permission overrides"
-          />
-
-          {viewMode === 'simple' ? (
-            <Select
-              value={selectedDomain}
-              onChange={setSelectedDomain}
-              className="w-full sm:w-48"
-              aria-label="Filter by domain"
-              options={[
-                { value: 'all', label: 'All Domains' },
-                ...domains.map((d) => ({ value: d.key, label: d.label }))
-              ]}
-            />
-          ) : (
-            <Select
-              value={methodFilter}
-              onChange={setMethodFilter}
-              className="w-full sm:w-36"
-              aria-label="Filter by HTTP method"
-              options={['ALL', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({
-                value: m,
-                label: m === 'ALL' ? 'All Methods' : m
-              }))}
-            />
+        <div className="flex items-center gap-2 shrink-0">
+          {hasAnyOverride && (
+            <Popconfirm
+              title="Reset to role defaults?"
+              description="Removes all grants, revocations, and custom attributes for this user."
+              onConfirm={handleResetToRoleDefaults}
+              okText="Reset"
+              cancelText="Cancel"
+            >
+              <Button
+                size="small"
+                type="text"
+                icon={<UndoOutlined />}
+                loading={resetUserPerms.isPending}
+                className="text-slate-600 hover:text-rose-600"
+              >
+                Reset
+              </Button>
+            </Popconfirm>
           )}
+          <Button
+            type="primary"
+            icon={<SaveOutlined />}
+            onClick={handleSave}
+            loading={updateUserPerms.isPending}
+          >
+            Save Overrides
+          </Button>
+        </div>
+      </div>
 
+      {/* Quick Add Custom Override Bar */}
+      <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 flex flex-col lg:flex-row lg:items-center gap-2.5">
+        <span className="text-xs font-medium text-slate-600 whitespace-nowrap">
+          Quick add override:
+        </span>
+        <Select
+          showSearch
+          allowClear
+          placeholder="Search any permission to grant or revoke..."
+          optionFilterProp="label"
+          value={quickPermId}
+          onChange={setQuickPermId}
+          options={quickSelectOptions}
+          className="flex-1 min-w-0"
+          aria-label="Select permission for quick override"
+        />
+        <Segmented
+          size="small"
+          value={quickEffect}
+          onChange={(v) => setQuickEffect(v as OverrideEffect)}
+          options={[
+            { value: 'allow', label: 'Allow' },
+            { value: 'deny', label: 'Deny' }
+          ]}
+        />
+        <Select
+          value={durationPreset}
+          onChange={(val) => {
+            setDurationPreset(val);
+            if (val !== 'custom') setCustomExpiryDate(null);
+          }}
+          className="w-full lg:w-36"
+          suffixIcon={<ClockCircleOutlined />}
+          aria-label="Override duration"
+          options={DURATION_PRESETS.map((p) => ({
+            value: p.value,
+            label: p.label
+          }))}
+        />
+        {durationPreset === 'custom' && (
+          <DatePicker
+            value={customExpiryDate}
+            onChange={(date) => setCustomExpiryDate(date)}
+            disabledDate={(current) => current && current < dayjs().startOf('day')}
+            placeholder="Expiry date"
+            className="w-full lg:w-36"
+          />
+        )}
+        <Button
+          icon={<PlusOutlined />}
+          onClick={handleQuickAdd}
+          disabled={!quickPermId}
+        >
+          Add
+        </Button>
+      </div>
+
+      {/* Active Overrides Chip Strip */}
+      {activeOverrideEntries.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {activeOverrideEntries.slice(0, 12).map(([permId, effect]) => {
+            const p = permLookup.get(permId);
+            const expLabel = formatExpiryLabel(overrideExpiryMap.get(permId));
+            return (
+              <span
+                key={permId}
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700"
+              >
+                <span
+                  className={
+                    effect === 'allow'
+                      ? 'font-semibold text-emerald-700'
+                      : 'font-semibold text-rose-700'
+                  }
+                >
+                  {effect === 'allow' ? '+' : '−'}
+                </span>
+                <span className="truncate max-w-[200px]">
+                  {p?.description || p?.path || permId}
+                </span>
+                {expLabel && (
+                  <span className="text-[11px] text-slate-400">({expLabel})</span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleSetOverride(permId, null)}
+                  className="bg-transparent border-0 p-0 text-slate-400 hover:text-slate-700 cursor-pointer leading-none"
+                  aria-label={`Remove override for ${p?.description || permId}`}
+                >
+                  <CloseOutlined className="text-[10px]" />
+                </button>
+              </span>
+            );
+          })}
+          {activeOverrideEntries.length > 12 && (
+            <span className="text-xs text-slate-400 px-1">
+              +{activeOverrideEntries.length - 12} more
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Search & Filter Row */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <Input
+          allowClear
+          prefix={<SearchOutlined className="text-slate-400" />}
+          placeholder="Search modules or actions..."
+          value={searchValue}
+          onChange={(e) => setSearchValue(e.target.value)}
+          className="flex-1"
+          aria-label="Search user permission overrides"
+        />
+
+        {viewMode === 'simple' ? (
           <Select
-            value={durationPreset}
-            onChange={(val) => {
-              setDurationPreset(val);
-              if (val !== 'custom') setCustomExpiryDate(null);
-            }}
-            className="w-full sm:w-36"
-            suffixIcon={<ClockCircleOutlined />}
-            aria-label="Override duration"
-            options={DURATION_PRESETS.map((p) => ({
-              value: p.value,
-              label: p.label
-            }))}
-          />
-
-          {durationPreset === 'custom' && (
-            <DatePicker
-              value={customExpiryDate}
-              onChange={(date) => setCustomExpiryDate(date)}
-              disabledDate={(current) =>
-                current && current < dayjs().startOf('day')
-              }
-              placeholder="Expiry date"
-              className="w-full sm:w-36"
-            />
-          )}
-
-          <Segmented
-            value={viewMode}
-            onChange={(val) => setViewMode(val as 'simple' | 'advanced')}
+            value={selectedDomain}
+            onChange={setSelectedDomain}
+            className="w-full sm:w-48"
+            aria-label="Filter by domain"
             options={[
-              { value: 'simple', label: 'Matrix', icon: <AppstoreOutlined /> },
-              { value: 'advanced', label: 'API', icon: <CodeOutlined /> }
+              { value: 'all', label: 'All Domains' },
+              ...domains.map((d) => ({ value: d.key, label: d.label }))
             ]}
           />
-        </div>
+        ) : (
+          <Select
+            value={methodFilter}
+            onChange={setMethodFilter}
+            className="w-full sm:w-36"
+            aria-label="Filter by HTTP method"
+            options={['ALL', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({
+              value: m,
+              label: m === 'ALL' ? 'All Methods' : m
+            }))}
+          />
+        )}
+
+        <Segmented
+          value={viewMode}
+          onChange={(val) => setViewMode(val as 'simple' | 'advanced')}
+          options={[
+            { value: 'simple', label: 'Matrix', icon: <AppstoreOutlined /> },
+            { value: 'advanced', label: 'API', icon: <CodeOutlined /> }
+          ]}
+        />
       </div>
 
       {/* Unified Matrix Table / Advanced List */}
@@ -508,30 +625,14 @@ const UserPermissionOverridePanel = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-[#111827]">
-                  <th scope="col" className="px-4 py-3">
-                    Module
-                  </th>
-                  <th scope="col" className="px-3 py-3 text-center w-28">
-                    Access
-                  </th>
-                  <th scope="col" className="px-2 py-3 text-center w-20">
-                    View
-                  </th>
-                  <th scope="col" className="px-2 py-3 text-center w-20">
-                    Create
-                  </th>
-                  <th scope="col" className="px-2 py-3 text-center w-20">
-                    Edit
-                  </th>
-                  <th scope="col" className="px-2 py-3 text-center w-20">
-                    Delete
-                  </th>
-                  <th scope="col" className="px-2 py-3 text-center w-20">
-                    Special
-                  </th>
-                  <th scope="col" className="px-3 py-3 text-right w-24">
-                    Partial
-                  </th>
+                  <th scope="col" className="px-4 py-3">Module</th>
+                  <th scope="col" className="px-3 py-3 text-center w-28">Access</th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">View</th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">Create</th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">Edit</th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">Delete</th>
+                  <th scope="col" className="px-2 py-3 text-center w-20">Special</th>
+                  <th scope="col" className="px-3 py-3 text-right w-24">Partial</th>
                 </tr>
               </thead>
               <tbody>
@@ -698,6 +799,64 @@ const UserPermissionOverridePanel = ({
           </Space>
         </div>
       )}
+    </div>
+  );
+
+  const changeLogContent = loadingLogs ? (
+    <div className="flex justify-center py-10">
+      <Spin />
+    </div>
+  ) : auditLogs.length === 0 ? (
+    <div className="rounded-lg border border-slate-200 bg-white p-10">
+      <Empty description="No permission changes recorded for this user yet." />
+    </div>
+  ) : (
+    <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+      {auditLogs.map((log) => (
+        <div key={log.id} className="px-4 py-3 flex flex-col gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-medium text-[#111827]">
+              {ACTION_LABELS[log.action] || log.action}
+            </span>
+            <span className="text-xs text-slate-400">
+              {dayjs(log.createdAt).format('MMM D, YYYY · h:mm A')}
+            </span>
+          </div>
+          <p className="text-xs text-slate-600 m-0">{log.summary}</p>
+          <span className="text-[11px] text-slate-400">
+            Changed by {log.actorName || 'System'}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+
+  return (
+    <>
+      <Tabs
+        activeKey={activeSubTab}
+        onChange={(k) => setActiveSubTab(k as 'permissions' | 'logs')}
+        items={[
+          {
+            key: 'permissions',
+            label: 'Permissions',
+            children: permissionsContent
+          },
+          {
+            key: 'logs',
+            label: (
+              <span className="flex items-center gap-1.5">
+                <HistoryOutlined />
+                Change Log
+                {auditLogs.length > 0 && (
+                  <span className="text-xs text-slate-400">({auditLogs.length})</span>
+                )}
+              </span>
+            ),
+            children: changeLogContent
+          }
+        ]}
+      />
 
       <PartialAttributesDrawer
         open={!!drawerModule}
@@ -712,7 +871,7 @@ const UserPermissionOverridePanel = ({
         onUpdateAttribute={handleUpdateAttribute}
         onResetModuleAttributes={handleResetModuleAttributes}
       />
-    </div>
+    </>
   );
 };
 

@@ -1,1 +1,0 @@
-// Leave table component
