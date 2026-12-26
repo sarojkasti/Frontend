@@ -101,9 +101,12 @@ const Navbar = ({
             marginLeft: isMobile ? 8 : (collapsed ? 8 : 0),
           }}
         />
-        {/* Hide search bar on mobile */}
+        {/* Global search: full trigger on desktop, icon trigger on mobile */}
         <div className="hidden md:block ml-2">
           <SearchBarWithPopover />
+        </div>
+        <div className="md:hidden ml-1">
+          <SearchBarWithPopover compact />
         </div>
       </div>
 

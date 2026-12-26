@@ -21,13 +21,13 @@ const PageTitle: React.FC<PageTitleProps> = ({
   description,
   backUrl,
   onBack,
-  backText = "Back to Settings",
+  backText = "Back",
 }) => {
   const navigate = useNavigate();
   const handleBack = onBack || (backUrl ? () => navigate(backUrl) : undefined);
 
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:items-center mb-4">
+    <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:items-center mb-3">
       <div className="min-w-0 flex items-center gap-3">
         {handleBack && (
           <Button

@@ -211,7 +211,7 @@ const AllWorklogs = () => {
   }
 
   return (
-    <div className="relative min-h-[400px] pb-16 sm:pb-0 px-2 sm:px-0">
+    <div className="relative min-h-[400px] pb-12 sm:pb-0">
       {/* Mobile search bar toggle */}
       {isMobile && showMobileSearch && (
         <div className="mb-3 px-4 sm:px-1">

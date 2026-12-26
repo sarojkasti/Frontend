@@ -61,16 +61,18 @@ const UserActivityStatus: React.FC<UserActivityStatusProps> = ({
   return (
     <div className={`user-activity-status ${className}`} style={{ display: 'inline-flex', alignItems: 'center' }}>
       <Tooltip title={`${isActive ? 'Online' : 'Offline'} - Last active: ${formattedTime}`}>
-        <Badge status={badgeStatus} className="user-status-badge">
-          {showAvatar && (
-            <Avatar 
-              size={avatarSize} 
-              src={avatarUrl} 
-              icon={!avatarUrl && <UserOutlined />}
-              style={{ marginRight: showName ? '8px' : 0 }}
-            />
-          )}
-        </Badge>
+        <span className="inline-flex items-center">
+          <Badge status={badgeStatus} className="user-status-badge">
+            {showAvatar && (
+              <Avatar
+                size={avatarSize}
+                src={avatarUrl}
+                icon={!avatarUrl && <UserOutlined />}
+                style={{ marginRight: showName ? '8px' : 0 }}
+              />
+            )}
+          </Badge>
+        </span>
       </Tooltip>
       
       {showName && name && (

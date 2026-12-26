@@ -340,22 +340,20 @@ const UserHistoryDetails: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: "0 4px 24px 4px" }}>
-      {/* Top Navigation & Breadcrumbs */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <Breadcrumb
-          items={[
-            { title: <Link to="/users">Users</Link> },
-            { title: <Link to={`/user/${id}`}>{userData?.name || "User Profile"}</Link> },
-            { title: "Profile History" },
-          ]}
-        />
-        <Button 
-          icon={<ArrowLeftOutlined />} 
-          onClick={() => navigate(`/user/${id}`)}
-        >
-          Back to User Profile
-        </Button>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Button
+            type="text"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => navigate(`/user/${id}`)}
+            aria-label="Back to user profile"
+            className="shrink-0 text-slate-500 hover:text-[#111827] -ml-1"
+          />
+          <h1 className="text-lg sm:text-xl font-semibold text-[#111827] m-0 truncate">
+            {userData?.name ? `${userData.name} — History` : 'Profile History'}
+          </h1>
+        </div>
       </div>
 
       {/* Header Banner */}

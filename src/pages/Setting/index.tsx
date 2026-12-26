@@ -172,7 +172,7 @@ const Setting: React.FC = () => {
   );
 
   return (
-    <div className="p-6 w-full">
+    <div className="w-full">
       <div className="mb-6">
         <Title level={3} style={{ margin: 0, fontWeight: 700 }}>
           System Settings

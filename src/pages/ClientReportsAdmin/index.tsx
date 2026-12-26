@@ -587,7 +587,7 @@ const ClientReportsAdmin: React.FC = () => {
   };
 
   return (
-    <div className="p-4 relative min-h-[400px]">
+    <div className="relative min-h-[400px]">
       {/* Mobile Search Bar */}
       {isMobile && showMobileSearch && (
         <div className="mb-4 bg-white p-3 rounded-lg shadow-sm border border-gray-100 flex items-center gap-2">

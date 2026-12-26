@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Breadcrumb, Button, Spin } from 'antd';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Button, Spin } from 'antd';
 import {
   ArrowLeftOutlined,
   BankOutlined,
   BookOutlined,
-  CheckCircleFilled,
   FileTextOutlined,
   SafetyCertificateOutlined,
   SettingOutlined,
@@ -14,6 +13,9 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useUserDetails } from '@/hooks/user/useUserDetails';
 import { useSession } from '@/context/SessionContext';
+import StickySectionLayout, {
+  StickySectionItem
+} from '@/components/Layout/StickySectionLayout';
 import PersonalDetailForm from '@/components/user/PersonalDetailForm';
 import BankDetailForm from '@/components/user/BankDetailForm';
 import EducationDetailForm from '@/components/user/EducationDetailForm';
@@ -21,14 +23,6 @@ import TrainningDetailForm from '@/components/user/TrainningDetailForm';
 import UserDocumentForm from '@/components/user/UserDocumentForm';
 import ContractDetailForm from '@/components/user/ContractDetailForm';
 import UserForm from '@/components/user/UserForm';
-
-interface SectionDef {
-  key: string;
-  label: string;
-  description: string;
-  icon: React.ReactNode;
-  completed?: boolean;
-}
 
 const UserEdit = () => {
   const { id } = useParams();
@@ -50,7 +44,7 @@ const UserEdit = () => {
     );
   }
 
-  const sections: SectionDef[] = [
+  const sections: StickySectionItem[] = [
     ...(canEditAccount
       ? [
           {
@@ -106,11 +100,8 @@ const UserEdit = () => {
     }
   ];
 
-  const currentSection =
-    sections.find((s) => s.key === effectiveActiveSection) || sections[0];
-
   const renderSectionForm = () => {
-    switch (currentSection.key) {
+    switch (effectiveActiveSection) {
       case 'account':
         return (
           <UserForm
@@ -146,77 +137,29 @@ const UserEdit = () => {
   };
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <Breadcrumb
-            items={[
-              { title: <Link to="/users">Users</Link> },
-              { title: <Link to={`/user/${id}`}>{user?.name || 'User'}</Link> },
-              { title: 'Edit' }
-            ]}
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Button
+            type="text"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => navigate(`/user/${id}`)}
+            aria-label="Back to profile"
+            className="shrink-0 text-slate-500 hover:text-[#111827] -ml-1"
           />
-          <h1 className="text-xl font-semibold text-[#111827] m-0 mt-1">
+          <h1 className="text-lg sm:text-xl font-semibold text-[#111827] m-0 truncate">
             Edit {user?.name || 'User'}
           </h1>
         </div>
-
-        <Button
-          icon={<ArrowLeftOutlined />}
-          onClick={() => navigate(`/user/${id}`)}
-        >
-          Back to Profile
-        </Button>
       </div>
 
-      {/* 2-Column Settings-Style Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-4 items-start">
-        <nav
-          className="rounded-lg border border-slate-200 bg-white p-2 flex lg:flex-col gap-1 overflow-x-auto"
-          aria-label="Edit user sections"
-        >
-          {sections.map((section) => {
-            const isActive = currentSection.key === section.key;
-            return (
-              <button
-                key={section.key}
-                type="button"
-                onClick={() => setActiveSection(section.key)}
-                className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-md border-0 text-left text-sm cursor-pointer transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0c66e4] ${
-                  isActive
-                    ? 'bg-blue-50 text-[#0c66e4] font-medium'
-                    : 'bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#111827]'
-                }`}
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <span className="text-sm shrink-0">{section.icon}</span>
-                  <span className="truncate">{section.label}</span>
-                </span>
-                {section.completed && (
-                  <CheckCircleFilled
-                    className={`text-xs shrink-0 ${
-                      isActive ? 'text-[#0c66e4]' : 'text-emerald-600'
-                    }`}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="rounded-lg border border-slate-200 bg-white overflow-hidden min-w-0">
-          <div className="px-5 py-4 border-b border-slate-100">
-            <h2 className="text-base font-semibold text-[#111827] m-0">
-              {currentSection.label}
-            </h2>
-            <p className="text-xs text-slate-500 m-0 mt-0.5">
-              {currentSection.description}
-            </p>
-          </div>
-          <div className="p-5">{renderSectionForm()}</div>
-        </div>
-      </div>
+      <StickySectionLayout
+        sections={sections}
+        activeKey={effectiveActiveSection}
+        onChange={setActiveSection}
+      >
+        {renderSectionForm()}
+      </StickySectionLayout>
     </div>
   );
 };
