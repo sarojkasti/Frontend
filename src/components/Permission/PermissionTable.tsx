@@ -323,6 +323,7 @@ const PermissionTable = ({ showEditModal }: { showEditModal: any }) => {
         showToolbar={false}
         enableResize
         enableColumnSearch={false}
+        scroll={{ x: 'max-content' }}
         className="overflow-x-auto"
       />
     </Card>

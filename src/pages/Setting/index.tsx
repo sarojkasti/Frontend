@@ -206,11 +206,13 @@ const Setting: React.FC = () => {
                   }
                 }}
                 hoverable={isClickable}
-                bodyStyle={{
-                  padding: "20px",
-                  display: "flex",
-                  flexDirection: "column",
-                  height: "100%",
+                styles={{
+                  body: {
+                    padding: "20px",
+                    display: "flex",
+                    flexDirection: "column",
+                    height: "100%",
+                  },
                 }}
               >
                 <div className="flex items-start justify-between mb-3">
