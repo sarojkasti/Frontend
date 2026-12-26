@@ -1328,15 +1328,17 @@ const TaskTable = ({
                 aria-label="Quick View Details"
               />
             </Tooltip>
-            <Button
-              type="text"
-              size="small"
-              icon={<EditOutlined style={{ fontSize: "16px", color: "#0c66e4" }} />}
-              onClick={() => handleEditClick(task)}
-              className="flex items-center justify-center h-8 w-8 rounded-full hover:bg-blue-50 text-blue-600"
-              title="Edit Task"
-              aria-label="Edit Task"
-            />
+            {canEditTasks && (
+              <Button
+                type="text"
+                size="small"
+                icon={<EditOutlined style={{ fontSize: "16px", color: "#0c66e4" }} />}
+                onClick={() => handleEditClick(task)}
+                className="flex items-center justify-center h-8 w-8 rounded-full hover:bg-blue-50 text-blue-600"
+                title="Edit Task"
+                aria-label="Edit Task"
+              />
+            )}
             {task.status === "in_progress" && canMarkComplete && (
               <Popconfirm
                 title="Mark Complete"

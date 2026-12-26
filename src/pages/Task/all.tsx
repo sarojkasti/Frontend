@@ -143,7 +143,7 @@ const AllTask = () => {
         title={editTaskData ? "Edit Task" : "Add Task"}
         open={open}
         width={isMobile ? '95vw' : 800}
-        onOk={() => setOpen(false)}
+        footer={null}
         onCancel={() => setOpen(false)}
         destroyOnClose
       >

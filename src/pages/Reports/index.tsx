@@ -68,7 +68,7 @@ import {
   Area,
 } from "recharts";
 import dayjs from "dayjs";
-import * as XLSX from "xlsx";
+import * as XLSX from '@/utils/excelCompat';
 import {
   fetchWorklogReportData,
   fetchManagerReportData,

@@ -28,7 +28,7 @@ import {
   TagsOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
-import * as XLSX from "xlsx";
+import * as XLSX from '@/utils/excelCompat';
 import {
   NatureOfWork,
   NatureOfWorkGroup,

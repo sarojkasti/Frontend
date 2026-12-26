@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import { exportMultiSheetJsonToExcel } from '@/utils/excelHelper';
 import {
   OcrBankStatementData,
   OcrBatch,
@@ -102,26 +102,15 @@ export function exportBatchToBusyExcel(batch: OcrBatch): {
     }
   }
 
-  const wb = XLSX.utils.book_new();
-
-  if (purchaseRows.length > 0) {
-    const ws = XLSX.utils.json_to_sheet(purchaseRows);
-    XLSX.utils.book_append_sheet(wb, ws, 'Purchase Vouchers');
-  }
-  if (salesRows.length > 0) {
-    const ws = XLSX.utils.json_to_sheet(salesRows);
-    XLSX.utils.book_append_sheet(wb, ws, 'Sales Vouchers');
-  }
-  if (bankRows.length > 0) {
-    const ws = XLSX.utils.json_to_sheet(bankRows);
-    XLSX.utils.book_append_sheet(wb, ws, 'Bank Transactions');
-  }
-
-  if (wb.SheetNames.length === 0) {
-    const ws = XLSX.utils.json_to_sheet([
-      { Notice: 'No VERIFIED documents available in this batch.' }
-    ]);
-    XLSX.utils.book_append_sheet(wb, ws, 'Summary');
+  const sheets: Array<{ name: string; rows: Record<string, any>[] }> = [];
+  if (purchaseRows.length > 0) sheets.push({ name: 'Purchase Vouchers', rows: purchaseRows });
+  if (salesRows.length > 0) sheets.push({ name: 'Sales Vouchers', rows: salesRows });
+  if (bankRows.length > 0) sheets.push({ name: 'Bank Transactions', rows: bankRows });
+  if (sheets.length === 0) {
+    sheets.push({
+      name: 'Summary',
+      rows: [{ Notice: 'No VERIFIED documents available in this batch.' }]
+    });
   }
 
   const safeCompany = (batch.companyName || 'Artha_Client')
@@ -130,6 +119,6 @@ export function exportBatchToBusyExcel(batch: OcrBatch): {
   const dateTag = new Date().toISOString().slice(0, 10);
   const filename = `${safeCompany}_BUSY_Import_${dateTag}.xlsx`;
 
-  XLSX.writeFile(wb, filename);
+  void exportMultiSheetJsonToExcel(sheets, filename);
   return { exportedCount: docs.length, filename };
 }

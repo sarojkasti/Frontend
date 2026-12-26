@@ -42,6 +42,7 @@ import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import PageTitle from '@/components/PageTitle';
 import { DualDateConverter } from '@/utils/dateConverter';
+import { TeamCapacitySummary } from '@/components/project/TeamCapacitySummary';
 
 dayjs.extend(isBetween);
 dayjs.extend(isSameOrBefore);
@@ -385,6 +386,9 @@ export const UserAvailabilityDashboard: React.FC<UserAvailabilityDashboardProps>
           </Button>
         </div>
       </div>
+
+      {/* Team Capacity & Leave/Holiday Heatmap */}
+      <TeamCapacitySummary users={userAvailability || []} />
 
       {/* Modern KPI Summary Cards */}
       <Row gutter={[16, 16]} className="mb-4">

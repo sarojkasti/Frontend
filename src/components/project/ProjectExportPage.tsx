@@ -35,7 +35,7 @@ import {
   BorderOutlined
 } from "@ant-design/icons";
 import dayjs from "dayjs";
-import * as XLSX from "xlsx";
+import * as XLSX from '@/utils/excelCompat';
 import { ALL_PROJECT_COLUMNS } from "./projectColumnsConfig";
 import { ProjectType } from "@/types/project";
 import {

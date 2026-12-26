@@ -39,7 +39,7 @@ import {
   DiffOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
-import * as XLSX from "xlsx";
+import * as XLSX from '@/utils/excelCompat';
 import { useDuplicationAuditReport } from "@/hooks/client/useClientSimilarity";
 import { useClientGroups, useAssignClientsToGroup, useCreateClientGroup } from "@/hooks/clientGroup/useClientGroups";
 import { useIsMobile } from "@/hooks/useIsMobile";

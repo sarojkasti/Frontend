@@ -35,7 +35,7 @@ import {
   ProjectOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
-import * as XLSX from "xlsx";
+import * as XLSX from '@/utils/excelCompat';
 import { useQuery } from "@tanstack/react-query";
 import {
   ALL_USER_EXPORT_COLUMNS,

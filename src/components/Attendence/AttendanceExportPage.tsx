@@ -34,7 +34,7 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import moment from "moment";
-import * as XLSX from "xlsx";
+import * as XLSX from '@/utils/excelCompat';
 import { stripHtml } from "@/utils/formatUtils";
 import {
   ALL_ATTENDANCE_EXPORT_COLUMNS,

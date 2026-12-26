@@ -38,15 +38,15 @@ export const UserNoticeWidget: React.FC = () => {
       <Card
         className="border border-slate-200 shadow-2xs rounded-xl"
         title={
-          <div className="flex items-center gap-2 text-slate-800 font-semibold text-base">
-            <NotificationOutlined className="text-blue-600" />
-            <span>Notice Board & Announcements</span>
+          <div className="flex items-center gap-2 text-slate-800 font-semibold text-base min-w-0 truncate pr-2">
+            <NotificationOutlined className="text-blue-600 shrink-0" />
+            <span className="truncate">Notice Board</span>
           </div>
         }
         extra={
           <Link
             to="/notice-board"
-            className="text-xs font-medium text-blue-600 hover:text-blue-700 flex items-center gap-1"
+            className="text-xs font-medium text-blue-600 hover:text-blue-700 flex items-center gap-1 whitespace-nowrap shrink-0"
           >
             All Notices <ArrowRightOutlined className="text-[10px]" />
           </Link>

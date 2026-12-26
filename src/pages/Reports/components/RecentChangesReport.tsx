@@ -38,7 +38,7 @@ import {
   CalendarOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
-import * as XLSX from "xlsx";
+import * as XLSX from '@/utils/excelCompat';
 import { useRecentChanges } from "@/hooks/dashboard/useRecentChanges";
 import { RecentChangeItem, TimelineFeedItem } from "@/service/dashboard.service";
 import { useIsMobile } from "@/hooks/useIsMobile";
