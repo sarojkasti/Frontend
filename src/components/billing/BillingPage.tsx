@@ -5,6 +5,7 @@ import { SettingOutlined, PlusOutlined } from "@ant-design/icons";
 import { useState, useEffect } from "react";
 import BillingForm from "./BillingForm";
 import BillingTable from "./BillingTable";
+import { InvoicesTab } from "./InvoicesTab";
 import { useColumnVisibility } from "@/components/Table";
 import { ALL_BILLING_COLUMNS } from "./billingColumnsConfig";
 
@@ -90,6 +91,11 @@ const BillingPage = () => {
           onVisibleColumnKeysChange={setVisibleColumnKeys}
         />
       ),
+    },
+    {
+      key: "4",
+      label: "Invoices & Receivables",
+      children: <InvoicesTab />,
     },
   ];
 
